@@ -130,7 +130,7 @@ const showTab = (mine) => {
   watchOrders();
   $('cartModalTitle').textContent = 'My Orders';
   $('cartItemsContainer').innerHTML = orders.map((o) =>
-    `<div class="bg-white border rounded-xl p-3 text-xs space-y-1"><div class="flex justify-between font-extrabold"><span>#${esc(o.id)}</span><span>₹${Number(o.total)}</span></div><div>${new Date(o.createdAt).toLocaleString()} • <b>${esc(o.status)}</b></div><div>${o.items.map((i) => `${esc(i.name)} × ${Number(i.qty)}`).join(', ')}</div><button type="button" onclick="openOrderInvoicePdf('${esc(o.id)}')" class="w-full py-2 rounded-lg bg-green-700 text-white font-bold">📄 Invoice PDF</button></div>`
+    `<div class="bg-white border rounded-xl p-3 text-xs space-y-1"><div class="flex justify-between font-extrabold"><span>#${esc(o.id)}</span><span>₹${Number(o.total)}</span></div><div>${new Date(o.createdAt).toLocaleString()} • <b>${esc(o.status)}</b></div>${o.items.map((i) => i.available === false ? `<div class="text-rose-600"><s>${esc(i.name)} × ${Number(i.qty)}</s> Unavailable</div>` : `<div>${esc(i.name)} × ${Number(i.qty)}</div>`).join('')}<button type="button" onclick="openOrderInvoicePdf('${esc(o.id)}')" class="w-full py-2 rounded-lg bg-green-700 text-white font-bold">📄 Invoice PDF</button></div>`
   ).join('') || '<div class="text-center text-slate-500 text-xs py-8">No orders yet</div>';
 };
 tabs.children[0].onclick = () => { checkoutStep = false; showTab(false); };
@@ -182,8 +182,10 @@ function watchOrders() {
     watched.add(o.ref);
     db.collection('orders').doc(o.ref).onSnapshot((d) => {
       const mine = orders.find((x) => x.ref === o.ref);
-      if (!mine || !d.exists || mine.status === d.data().status) return;
-      mine.status = d.data().status;
+      if (!mine || !d.exists) return;
+      const { status, items, total } = d.data();
+      if (JSON.stringify([mine.status, mine.items, mine.total]) === JSON.stringify([status, items, total])) return;
+      Object.assign(mine, { status, items, total });
       saveState(true);
       showToast(`Order ${mine.id}: ${mine.status}`);
       if ($('cartModalTitle').textContent === 'My Orders') showTab(true);
@@ -197,3 +199,91 @@ document.head.insertAdjacentHTML('beforeend', `<style>
   @media (max-width: 767px) { #mobileBottomDock { left: 0 !important; right: 0 !important; width: 100% !important; max-width: none !important; } }
   #searchInput::placeholder { color: transparent; }
 </style>`);
+
+// Admin: mark single items unavailable
+const drawOrders2 = renderAdminOrders;
+renderAdminOrders = () => {
+  drawOrders2();
+  $('adminOrdersList').querySelectorAll('[data-act="delorder"]').forEach((del) => {
+    const o = adminOrders.find((x) => x._id === del.dataset.id);
+    if (!o) return;
+    del.parentElement.insertAdjacentHTML('beforebegin', [].concat(o.items).map((i, n) =>
+      `<button type="button" data-item="${n}" data-order="${esc(o._id)}" class="w-full text-left border rounded-lg px-2 py-1 ${i?.available === false ? 'text-rose-600 bg-rose-50' : 'text-green-800'}">${i?.available === false ? '✕ Unavailable' : '✓ Available'}: ${esc(i?.name)} × ${Number(i?.qty)}</button>`).join(''));
+  });
+};
+$('adminPanelView').addEventListener('click', (ev) => {
+  const el = ev.target.closest('[data-item]');
+  const o = el && adminOrders.find((x) => x._id === el.dataset.order);
+  if (!o) return;
+  const sum = (list) => list.reduce((t, i) => t + (i.available === false ? 0 : i.price * i.qty), 0);
+  const items = o.items.map((i, n) => n === Number(el.dataset.item) ? { ...i, available: i.available === false } : i);
+  const fee = o.fee ?? Math.max(0, o.total - sum(o.items));
+  const total = sum(items) ? sum(items) + fee : 0;
+  db.collection('orders').doc(o._id).update({ items, total, fee }).catch(fail);
+});
+
+// Customer profile with photo, and real Google sign-in
+const profileRef = () => auth.currentUser && !adminLoggedIn ? db.doc('users/' + auth.currentUser.uid) : null;
+const saveProfile = () => { saveState(true); updateBadges(); profileRef()?.set({ profile: currentUser }).catch(fail); };
+const row = (act, label) => `<button type="button" data-p="${act}" class="w-full flex justify-between py-3 border-b text-sm"><span>${label}</span><span>›</span></button>`;
+const view = $('authLoggedInView');
+view.style.cssText = 'max-height:70vh;overflow-y:auto';
+const showProfile = () => {
+  const u = currentUser;
+  view.innerHTML = `<div class="text-center space-y-1">
+    <label class="inline-block cursor-pointer">${u.photo ? `<img src="${esc(u.photo)}" alt="" class="w-24 h-24 rounded-full object-cover mx-auto">` : `<div class="w-24 h-24 rounded-full bg-green-100 text-green-800 text-4xl font-extrabold flex items-center justify-center mx-auto">${esc((u.name || '?')[0])}</div>`}
+    <span class="text-xs text-green-700 font-bold">📷 Change photo</span><input type="file" accept="image/*" class="hidden"></label>
+    <div class="font-extrabold text-lg">${esc(u.name)}</div><div class="text-xs">${esc(u.email)} ${esc(u.phone)}</div><div class="text-xs text-slate-500">${esc(u.address)}</div></div>
+    ${row('orders', '📦 My Orders')}${row('wish', '♥ Wishlist')}${row('edit', '👤 Edit profile')}${row('loc', '📍 Delivery location')}${row('lang', 'अ Change language')}${row('help', '💬 Help on WhatsApp')}
+    <button type="button" data-p="out" class="w-full py-2.5 rounded-xl border text-rose-700 font-bold text-sm">Log Out</button>`;
+  view.querySelector('input[type=file]').onchange = (e) => {
+    const file = e.target.files[0];
+    if (!file) return;
+    const img = new Image();
+    img.onload = () => {
+      const c = document.createElement('canvas'), side = Math.min(img.width, img.height);
+      c.width = c.height = 200;
+      c.getContext('2d').drawImage(img, (img.width - side) / 2, (img.height - side) / 2, side, side, 0, 0, 200, 200);
+      currentUser = { ...currentUser, photo: c.toDataURL('image/jpeg', 0.7) };
+      URL.revokeObjectURL(img.src); saveProfile(); showProfile();
+    };
+    img.src = URL.createObjectURL(file);
+  };
+};
+view.addEventListener('click', (ev) => {
+  const act = ev.target.closest('[data-p]')?.dataset.p;
+  if (!act) return;
+  if (act === 'edit') {
+    const name = prompt('Name', currentUser.name || ''); if (!name) return;
+    const phone = prompt('Mobile number', currentUser.phone || ''), address = prompt('Address', currentUser.address || '');
+    currentUser = { ...currentUser, name, phone: phone || '', address: address || '' };
+    saveProfile(); return showProfile();
+  }
+  if (act === 'lang') return toggleLang();
+  if (act === 'help') return triggerSupportWhatsApp();
+  closeModal('authModal');
+  if (act === 'orders') openCartModal('orders');
+  if (act === 'wish') openWishlistModal();
+  if (act === 'loc') openLocationModal();
+  if (act === 'out') logoutUser();
+});
+const openAuthOld = openAuthModal;
+openAuthModal = () => { openAuthOld(); if (currentUser) showProfile(); };
+logoutUser = () => {
+  if (!adminLoggedIn) auth.signOut();
+  currentUser = null; saveState(true); updateBadges(); closeModal('authModal');
+};
+signInWithGoogleDemo = async () => {
+  try {
+    const { user } = await auth.signInWithPopup(new firebase.auth.GoogleAuthProvider());
+    const saved = (await db.doc('users/' + user.uid).get()).data()?.profile;
+    currentUser = saved || { name: user.displayName || 'Customer', email: user.email, photo: user.photoURL || '', phone: '', address: currentLocation };
+    saveProfile(); openAuthModal();
+  } catch (e) { showToast('Google sign-in: ' + (e.code || e.message)); }
+};
+const placeKeepingProfile = handlePlaceOrderClick;
+handlePlaceOrderClick = () => {
+  const keep = currentUser;
+  placeKeepingProfile();
+  if (keep && currentUser && currentUser !== keep) { currentUser = { ...keep, ...currentUser }; saveProfile(); }
+};

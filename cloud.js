@@ -268,7 +268,13 @@ view.addEventListener('click', (ev) => {
   if (act === 'out') logoutUser();
 });
 const openAuthOld = openAuthModal;
-openAuthModal = () => { openAuthOld(); if (currentUser) showProfile(); };
+// The original opener breaks once the profile panel replaces its elements, so it is used only when logged out
+openAuthModal = () => {
+  if (!currentUser) return openAuthOld();
+  $('authStepPhone').classList.add('hidden'); $('authStepProfile').classList.add('hidden');
+  view.classList.remove('hidden');
+  showProfile(); openModal('authModal');
+};
 logoutUser = () => {
   if (!adminLoggedIn) auth.signOut();
   currentUser = null; saveState(true); updateBadges(); closeModal('authModal');
@@ -368,7 +374,7 @@ phoneBox.placeholder = '10-digit mobile number';
 phoneBox.className = 'w-full px-3 py-2 rounded-xl border border-slate-300 text-sm';
 $('authAddressInput').parentElement.before(phoneBox);
 const showForm = () => {
-  openAuthOld();
+  openModal('authModal');
   view.classList.add('hidden'); $('authStepPhone').classList.add('hidden'); $('authStepProfile').classList.remove('hidden');
   $('authNameInput').value = currentUser.name || '';
   phoneBox.value = currentUser.phone || '';
@@ -383,3 +389,8 @@ saveUserProfile = () => {
   currentUser = { ...currentUser, name, phone, address }; currentLocation = address;
   saveProfile(); openAuthModal();
 };
+
+// Six rotating search hints, one at a time
+document.head.insertAdjacentHTML('beforeend', `<style>@keyframes tfPlaceholderSlide {
+  0% { transform: translateY(100%); opacity: 0; } 3%, 14% { transform: translateY(0); opacity: 1; }
+  16.6%, 100% { transform: translateY(-100%); opacity: 0; } }</style>`);

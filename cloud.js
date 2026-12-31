@@ -137,3 +137,35 @@ handlePlaceOrderClick = () => {
   placeAndShow();
   if (orders.length > before) showTab(true);
 };
+
+// The page's "My Orders" button opened Admin login: point it to the customer's orders
+document.querySelectorAll(`[onclick="openAdminModal('orders')"]`).forEach((b) => {
+  if (!b.textContent.includes('My Orders')) return;
+  b.removeAttribute('onclick');
+  b.onclick = () => openCartModal('orders');
+});
+openCartCheckout = () => { checkoutStep = liveItems().length > 0; showTab(false); openModal('cartModal'); };
+
+// Invoice button on admin orders, and printing without a popup window
+const drawAdminOrders = renderAdminOrders;
+renderAdminOrders = () => {
+  drawAdminOrders();
+  $('adminOrdersList').querySelectorAll('[data-act="delorder"]').forEach((del) =>
+    del.insertAdjacentHTML('beforebegin', btn('📄 Invoice', 'invoice', del.dataset.id)));
+};
+$('adminPanelView').addEventListener('click', (ev) => {
+  const el = ev.target.closest('[data-act="invoice"]');
+  const o = el && adminOrders.find((x) => x._id === el.dataset.id);
+  if (!o) return;
+  const mine = orders; // numbers are forced, because order data comes from the public
+  orders = [{ ...o, total: Number(o.total), createdAt: Number(o.createdAt),
+    items: [].concat(o.items).map((i) => ({ ...i, price: Number(i?.price), qty: Number(i?.qty) })) }];
+  openOrderInvoicePdf(o.id);
+  orders = mine;
+});
+document.head.insertAdjacentHTML('beforeend', `<style>@media print {
+  body > *:not(#invoiceModal) { display: none !important; }
+  #invoiceModal { position: static !important; display: block !important; background: #fff !important; }
+  #invoiceModal > div, #invoiceSheetContent { max-height: none !important; overflow: visible !important; box-shadow: none !important; }
+}</style>`);
+printInvoicePdf = () => window.print();

@@ -68,7 +68,11 @@ const placeLocal = handlePlaceOrderClick;
 handlePlaceOrderClick = () => {
   const before = orders.length;
   placeLocal(); // validates, saves on this phone, opens WhatsApp
-  if (orders.length > before) db.collection('orders').doc().set(orders[0]).catch(fail);
+  if (orders.length <= before) return;
+  const ref = db.collection('orders').doc(); // random id, kept so this phone can read its status
+  orders[0].ref = ref.id;
+  saveState(true);
+  ref.set(orders[0]).then(() => watchOrders()).catch(fail);
 };
 
 const btn = (label, act, id, color) => `<button type="button" data-act="${act}" data-id="${esc(id)}" class="px-2 py-1 rounded font-bold border ${color || ''}">${label}</button>`;
@@ -83,14 +87,14 @@ renderAdminOrders = () => {
   const q = $('adminOrderSearch').value.toLowerCase();
   $('adminStatsLabel').textContent = `Products: ${productsCatalog.length} • Orders: ${adminOrders.length}`;
   $('adminOrdersList').innerHTML = adminOrders.filter((o) => String(o.id).toLowerCase().includes(q)).map((o) =>
-    `<div class="bg-white border rounded-xl p-3 text-xs space-y-1"><div class="flex justify-between font-extrabold"><span>#${esc(o.id)}</span><span>₹${Number(o.total)}</span></div><div>${esc(o.customer?.name)} • ${esc(o.customer?.phone)}<br>${esc(o.customer?.address)}</div><div>${[].concat(o.items).map((i) => `${esc(i?.name)} × ${esc(i?.qty)}`).join(', ')}</div><div class="flex gap-1 items-center">${btn('Approve', 'Approved', o._id)}${btn('Delivered', 'Delivered', o._id)}${btn('Delete', 'delorder', o._id, 'text-rose-600')}<span>${esc(o.status)}</span></div></div>`).join('') || 'No orders';
+    `<div class="bg-white border rounded-xl p-3 text-xs space-y-1"><div class="flex justify-between font-extrabold"><span>#${esc(o.id)}</span><span>₹${Number(o.total)}</span></div><div>${esc(o.customer?.name)} • ${esc(o.customer?.phone)}<br>${esc(o.customer?.address)}</div><div>${[].concat(o.items).map((i) => `${esc(i?.name)} × ${esc(i?.qty)}`).join(', ')}</div><div class="flex gap-1 items-center">${btn('Approve', 'Approved', o._id)}${btn('Delivered', 'Delivered', o._id)}${btn('Unavailable', 'Unavailable', o._id)}${btn('Delete', 'delorder', o._id, 'text-rose-600')}<span>${esc(o.status)}</span></div></div>`).join('') || 'No orders';
 };
 
 $('adminPanelView').addEventListener('click', (ev) => {
   const el = ev.target.closest('[data-act]');
   if (!el) return;
   const { act, id } = el.dataset, ref = () => db.collection('orders').doc(id);
-  if (act === 'Approved' || act === 'Delivered') return ref().update({ status: act }).catch(fail);
+  if (['Approved', 'Delivered', 'Unavailable'].includes(act)) return ref().update({ status: act }).catch(fail);
   if (act === 'delorder') return confirm('Delete this order?') && ref().delete().catch(fail);
   const p = byId(id);
   if (act === 'edit') {
@@ -123,9 +127,10 @@ const showTab = (mine) => {
   [...tabs.children].forEach((b, i) => { b.style.outline = i === Number(mine) ? '2px solid #15803d' : ''; });
   $('cartOrderNowBtn').parentElement.style.display = mine ? 'none' : '';
   if (!mine) return renderCart();
+  watchOrders();
   $('cartModalTitle').textContent = 'My Orders';
   $('cartItemsContainer').innerHTML = orders.map((o) =>
-    `<div class="bg-white border rounded-xl p-3 text-xs space-y-1"><div class="flex justify-between font-extrabold"><span>#${esc(o.id)}</span><span>₹${Number(o.total)}</span></div><div>${new Date(o.createdAt).toLocaleString()} • Order placed</div><div>${o.items.map((i) => `${esc(i.name)} × ${Number(i.qty)}`).join(', ')}</div><button type="button" onclick="openOrderInvoicePdf('${esc(o.id)}')" class="w-full py-2 rounded-lg bg-green-700 text-white font-bold">📄 Invoice PDF</button></div>`
+    `<div class="bg-white border rounded-xl p-3 text-xs space-y-1"><div class="flex justify-between font-extrabold"><span>#${esc(o.id)}</span><span>₹${Number(o.total)}</span></div><div>${new Date(o.createdAt).toLocaleString()} • <b>${esc(o.status)}</b></div><div>${o.items.map((i) => `${esc(i.name)} × ${Number(i.qty)}`).join(', ')}</div><button type="button" onclick="openOrderInvoicePdf('${esc(o.id)}')" class="w-full py-2 rounded-lg bg-green-700 text-white font-bold">📄 Invoice PDF</button></div>`
   ).join('') || '<div class="text-center text-slate-500 text-xs py-8">No orders yet</div>';
 };
 tabs.children[0].onclick = () => { checkoutStep = false; showTab(false); };
@@ -169,3 +174,26 @@ document.head.insertAdjacentHTML('beforeend', `<style>@media print {
   #invoiceModal > div, #invoiceSheetContent { max-height: none !important; overflow: visible !important; box-shadow: none !important; }
 }</style>`);
 printInvoicePdf = () => window.print();
+
+// Live status for orders placed from this phone
+const watched = new Set();
+function watchOrders() {
+  orders.filter((o) => o.ref && !watched.has(o.ref)).forEach((o) => {
+    watched.add(o.ref);
+    db.collection('orders').doc(o.ref).onSnapshot((d) => {
+      const mine = orders.find((x) => x.ref === o.ref);
+      if (!mine || !d.exists || mine.status === d.data().status) return;
+      mine.status = d.data().status;
+      saveState(true);
+      showToast(`Order ${mine.id}: ${mine.status}`);
+      if ($('cartModalTitle').textContent === 'My Orders') showTab(true);
+    }, () => watched.delete(o.ref));
+  });
+}
+watchOrders();
+
+// Full-width bottom bar, and no doubled search hint
+document.head.insertAdjacentHTML('beforeend', `<style>
+  @media (max-width: 767px) { #mobileBottomDock { left: 0 !important; right: 0 !important; width: 100% !important; max-width: none !important; } }
+  #searchInput::placeholder { color: transparent; }
+</style>`);

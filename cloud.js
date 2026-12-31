@@ -1,265 +1,171 @@
-/**
- * Transkon Fresh — Cloud / Edge Sync Worker (cloud.js)
- * Compatible with Cloudflare Workers (ES Module)
- *
- * Operational Locks:
- * - Official WhatsApp order/support number is hardcoded to 919341378100 (non-editable).
- * - CORS supports Google Sites / embedded iframes cleanly.
- *
- * Expected KV Binding (optional, in wrangler.toml):
- *   TF_KV  (Namespace for products, orders, settings)
- */
+// Fill from Firebase console > Project settings > Your apps (web). These values are safe to publish.
+const FB = { apiKey: 'AIzaSyAXYoEVqWH5KYkIQX5le1kiKojL0iz0SZQ', authDomain: 'transkon-fresh-6be33.firebaseapp.com', projectId: 'transkon-fresh-6be33' };
 
-const LOCKED_WHATSAPP_NUMBER = '919341378100';
-const ADMIN_PASSCODE = 'Transkon@2026';
+firebase.initializeApp(FB);
+const db = firebase.firestore(), auth = firebase.auth();
+const catalogRef = db.doc('store/catalog');
+let adminOrders = [], stopOrders = null, loaded = false;
+const $ = (id) => document.getElementById(id);
+const fail = (e) => { console.error(e); showToast('Database error: ' + (e.code || e.message)); };
 
-const DEFAULT_SETTINGS = {
-  storeName: 'Transkon Fresh',
-  tagline: 'Fresh Choices for a Healthy Lifestyle! • 60+ Daily Essentials • Direct WhatsApp Order',
-  whatsapp: LOCKED_WHATSAPP_NUMBER,
-  whatsappLocked: true,
-  deliveryFee: 25,
-  apkUrl: 'https://appdropper.in/transkon-fresh',
-  themeColor: '#15803d',
-  address: 'Ramesh Chowk, Deo, Aurangabad, Bihar — 824202'
+adminCreds = {};
+localStorage.removeItem(STORAGE_KEYS.ADMIN_CREDS);
+cloudSyncConfig = { enabled: true, projectId: FB.projectId };
+// hidden inputs stay so the page code that fills them still works
+$('cloudProjectId')?.closest('.bg-white')?.setAttribute('hidden', '');
+updateCloudUI = () => {};
+$('adminUserInput').placeholder = 'Admin email';
+
+function refresh() {
+  renderCategories(); renderProducts(); updateBadges();
+  if (adminLoggedIn) renderAdminProducts();
+}
+catalogRef.onSnapshot((s) => {
+  loaded = true;
+  if (!s.exists) return;
+  productsCatalog = s.data().products;
+  siteSettings = s.data().settings;
+  saveState(true); refresh();
+}, fail);
+
+pushCloudSnapshot = async () => {
+  if (!adminLoggedIn || !loaded) return;
+  await catalogRef.set({ products: productsCatalog, settings: siteSettings }).catch(fail);
 };
 
-function corsHeaders(origin = '*') {
-  return {
-    'Access-Control-Allow-Origin': origin || '*',
-    'Access-Control-Allow-Methods': 'GET, POST, PUT, DELETE, OPTIONS',
-    'Access-Control-Allow-Headers': 'Content-Type, Authorization, X-Admin-Key',
-    'Content-Type': 'application/json; charset=utf-8'
-  };
-}
-
-function jsonResponse(data, status = 200, origin = '*') {
-  return new Response(JSON.stringify(data), {
-    status,
-    headers: corsHeaders(origin)
+renderCategories = () => {
+  const cats = ['All', ...new Set(productsCatalog.map((p) => p.cat))];
+  $('categoryChips').innerHTML = '';
+  cats.forEach((c) => {
+    const b = document.createElement('button');
+    b.textContent = c;
+    b.className = 'px-4 py-1.5 rounded-full text-xs font-bold whitespace-nowrap ' + (c === selectedCategory ? 'bg-green-700 text-white' : 'bg-white border');
+    b.onclick = () => { selectedCategory = c; renderCategories(); renderProducts(); };
+    $('categoryChips').appendChild(b);
   });
-}
-
-function isAuthorized(request, env) {
-  const key = request.headers.get('X-Admin-Key') || '';
-  const expected = (env && env.ADMIN_KEY) || ADMIN_PASSCODE;
-  return key.length > 0 && key === expected;
-}
-
-async function kvGetJson(env, key, fallback) {
-  if (!env || !env.TF_KV) return fallback;
-  try {
-    const raw = await env.TF_KV.get(key);
-    return raw ? JSON.parse(raw) : fallback;
-  } catch (_) {
-    return fallback;
-  }
-}
-
-async function kvPutJson(env, key, value) {
-  if (!env || !env.TF_KV) return false;
-  await env.TF_KV.put(key, JSON.stringify(value));
-  return true;
-}
-
-function buildWhatsAppOrderUrl(order) {
-  const customer = order.customer || {};
-  const items = Array.isArray(order.items) ? order.items : [];
-  const lines = items
-    .filter((i) => i.available !== false)
-    .map((i) => `• ${i.name} (${i.unit || 'unit'} x ${i.qty}) = ₹${Number(i.price || 0) * Number(i.qty || 1)}`)
-    .join('\n');
-
-  const text = [
-    `*Transkon Fresh Order: ${order.id}*`,
-    `Name: ${customer.name || ''}`,
-    `Phone: ${customer.phone || ''}`,
-    `Address: ${customer.address || ''}`,
-    order.slot ? `Slot: ${order.slot}` : '',
-    '',
-    lines,
-    `Delivery Fee: ₹${Number(order.fee || 0)}`,
-    `*Total: ₹${Number(order.total || 0)}*`
-  ]
-    .filter(Boolean)
-    .join('\n');
-
-  return `https://wa.me/${LOCKED_WHATSAPP_NUMBER}?text=${encodeURIComponent(text)}`;
-}
-
-export default {
-  async fetch(request, env) {
-    const origin = request.headers.get('Origin') || '*';
-    if (request.method === 'OPTIONS') {
-      return new Response(null, { status: 204, headers: corsHeaders(origin) });
-    }
-
-    const url = new URL(request.url);
-    const path = url.pathname.replace(/\/+$/, '') || '/';
-
-    try {
-      // Health check
-      if (path === '/api/health' && request.method === 'GET') {
-        return jsonResponse({
-          ok: true,
-          service: 'Transkon Fresh Cloud API',
-          whatsappLocked: LOCKED_WHATSAPP_NUMBER,
-          kvConnected: Boolean(env && env.TF_KV),
-          timestamp: new Date().toISOString()
-        }, 200, origin);
-      }
-
-      // Public settings (WhatsApp always locked to 919341378100)
-      if (path === '/api/settings' && request.method === 'GET') {
-        const stored = await kvGetJson(env, 'tf_settings', {});
-        const settings = Object.assign({}, DEFAULT_SETTINGS, stored, {
-          whatsapp: LOCKED_WHATSAPP_NUMBER,
-          whatsappLocked: true
-        });
-        return jsonResponse({ ok: true, settings }, 200, origin);
-      }
-
-      // Update settings (Admin only; WhatsApp cannot be changed)
-      if (path === '/api/settings' && request.method === 'PUT') {
-        if (!isAuthorized(request, env)) {
-          return jsonResponse({ ok: false, error: 'Unauthorized' }, 401, origin);
-        }
-        const body = await request.json().catch(() => ({}));
-        const stored = await kvGetJson(env, 'tf_settings', {});
-        const nextSettings = Object.assign({}, DEFAULT_SETTINGS, stored, {
-          storeName: String(body.storeName || stored.storeName || DEFAULT_SETTINGS.storeName).trim(),
-          tagline: String(body.tagline || stored.tagline || DEFAULT_SETTINGS.tagline).trim(),
-          deliveryFee: Number.isFinite(Number(body.deliveryFee)) ? Number(body.deliveryFee) : DEFAULT_SETTINGS.deliveryFee,
-          apkUrl: String(body.apkUrl || stored.apkUrl || DEFAULT_SETTINGS.apkUrl).trim(),
-          themeColor: String(body.themeColor || stored.themeColor || DEFAULT_SETTINGS.themeColor).trim(),
-          address: String(body.address || stored.address || DEFAULT_SETTINGS.address).trim(),
-          whatsapp: LOCKED_WHATSAPP_NUMBER,
-          whatsappLocked: true
-        });
-        await kvPutJson(env, 'tf_settings', nextSettings);
-        return jsonResponse({ ok: true, settings: nextSettings }, 200, origin);
-      }
-
-      // Catalog GET / PUT
-      if (path === '/api/products' && request.method === 'GET') {
-        const products = await kvGetJson(env, 'tf_products', []);
-        return jsonResponse({ ok: true, products }, 200, origin);
-      }
-
-      if (path === '/api/products' && request.method === 'PUT') {
-        if (!isAuthorized(request, env)) {
-          return jsonResponse({ ok: false, error: 'Unauthorized' }, 401, origin);
-        }
-        const body = await request.json().catch(() => ({}));
-        const products = Array.isArray(body.products) ? body.products : [];
-        await kvPutJson(env, 'tf_products', products);
-        return jsonResponse({ ok: true, count: products.length }, 200, origin);
-      }
-
-      // Orders GET (Admin) / POST (Customer)
-      if (path === '/api/orders' && request.method === 'GET') {
-        if (!isAuthorized(request, env)) {
-          return jsonResponse({ ok: false, error: 'Unauthorized' }, 401, origin);
-        }
-        const orders = await kvGetJson(env, 'tf_orders', []);
-        return jsonResponse({ ok: true, orders }, 200, origin);
-      }
-
-      if (path === '/api/orders' && request.method === 'POST') {
-        const body = await request.json().catch(() => ({}));
-        const customer = body.customer || {};
-        const items = Array.isArray(body.items) ? body.items : [];
-
-        if (!customer.name || !customer.phone || !customer.address || !items.length) {
-          return jsonResponse({
-            ok: false,
-            error: 'Missing required order fields (name, phone, address, items)'
-          }, 400, origin);
-        }
-
-        const settings = Object.assign({}, DEFAULT_SETTINGS, await kvGetJson(env, 'tf_settings', {}));
-        const fee = Number(body.fee ?? settings.deliveryFee ?? 25);
-        const subtotal = items.reduce((sum, i) => sum + Number(i.price || 0) * Number(i.qty || 1), 0);
-        const total = subtotal + fee;
-
-        const order = {
-          id: body.id || ('TK' + String(Math.floor(100000 + Math.random() * 900000))),
-          createdAt: Date.now(),
-          status: 'Pending',
-          slot: body.slot || 'Morning (7 AM - 10 AM)',
-          customer: {
-            name: String(customer.name).trim(),
-            phone: String(customer.phone).trim(),
-            address: String(customer.address).trim()
-          },
-          items: items.map((i) => ({
-            id: i.id || '',
-            name: String(i.name || ''),
-            unit: String(i.unit || ''),
-            price: Number(i.price || 0),
-            qty: Number(i.qty || 1),
-            available: i.available !== false
-          })),
-          fee,
-          total,
-          whatsappTarget: LOCKED_WHATSAPP_NUMBER
-        };
-
-        const orders = await kvGetJson(env, 'tf_orders', []);
-        orders.unshift(order);
-        await kvPutJson(env, 'tf_orders', orders);
-
-        return jsonResponse({
-          ok: true,
-          order,
-          whatsappUrl: buildWhatsAppOrderUrl(order)
-        }, 201, origin);
-      }
-
-      // Update order status / item availability (Admin)
-      if (path.startsWith('/api/orders/') && request.method === 'PUT') {
-        if (!isAuthorized(request, env)) {
-          return jsonResponse({ ok: false, error: 'Unauthorized' }, 401, origin);
-        }
-        const orderId = decodeURIComponent(path.replace('/api/orders/', ''));
-        const body = await request.json().catch(() => ({}));
-        const orders = await kvGetJson(env, 'tf_orders', []);
-        const idx = orders.findIndex((o) => o.id === orderId);
-        if (idx === -1) {
-          return jsonResponse({ ok: false, error: 'Order not found' }, 404, origin);
-        }
-
-        if (body.status) orders[idx].status = String(body.status);
-        if (Array.isArray(body.items)) {
-          orders[idx].items = body.items;
-          const sub = body.items.reduce((s, i) => s + (i.available !== false ? Number(i.price || 0) * Number(i.qty || 1) : 0), 0);
-          orders[idx].total = sub + Number(orders[idx].fee || 0);
-        }
-
-        await kvPutJson(env, 'tf_orders', orders);
-        return jsonResponse({
-          ok: true,
-          order: orders[idx],
-          whatsappUrl: buildWhatsAppOrderUrl(orders[idx])
-        }, 200, origin);
-      }
-
-      return jsonResponse({
-        ok: false,
-        error: 'Route not found',
-        endpoints: [
-          'GET /api/health',
-          'GET|PUT /api/settings',
-          'GET|PUT /api/products',
-          'GET|POST /api/orders',
-          'PUT /api/orders/:id'
-        ]
-      }, 404, origin);
-    } catch (err) {
-      return jsonResponse({
-        ok: false,
-        error: err && err.message ? err.message : 'Internal server error'
-      }, 500, origin);
-    }
-  }
 };
+
+adminLogin = () => auth.signInWithEmailAndPassword($('adminUserInput').value.trim(), $('adminPassInput').value)
+  .catch(() => { const e = $('adminLoginError'); e.textContent = 'Wrong email or password'; e.classList.remove('hidden'); });
+adminLogout = () => auth.signOut();
+
+auth.onAuthStateChanged(async (user) => {
+  adminLoggedIn = !!user && (await db.doc('admins/' + user.uid).get().then((d) => d.exists).catch(() => false));
+  if (stopOrders) { stopOrders(); stopOrders = null; }
+  adminOrders = [];
+  if (adminLoggedIn) {
+    const s = await catalogRef.get();
+    if (!s.exists) await pushCloudSnapshot(); // first login uploads the starting products
+    stopOrders = db.collection('orders').orderBy('createdAt', 'desc').onSnapshot((q) => {
+      adminOrders = q.docs.map((d) => ({ ...d.data(), _id: d.id }));
+      renderAdminOrders();
+    }, fail);
+  }
+  if (!$('adminModal').classList.contains('hidden')) openAdminModal();
+});
+
+const placeLocal = handlePlaceOrderClick;
+handlePlaceOrderClick = () => {
+  const before = orders.length;
+  placeLocal(); // validates, saves on this phone, opens WhatsApp
+  if (orders.length > before) db.collection('orders').doc().set(orders[0]).catch(fail);
+};
+
+const btn = (label, act, id, color) => `<button type="button" data-act="${act}" data-id="${esc(id)}" class="px-2 py-1 rounded font-bold border ${color || ''}">${label}</button>`;
+
+renderAdminProducts = () => {
+  const q = $('adminProdFilter').value.toLowerCase();
+  $('adminProductsList').innerHTML = productsCatalog.filter((p) => p.en.toLowerCase().includes(q)).map((p) =>
+    `<div class="bg-white border rounded-xl p-3 flex flex-wrap gap-2 justify-between items-center text-xs"><span><b>${esc(p.en)}</b> ₹${Number(p.price)}/${esc(p.unit)} • ${esc(p.cat)}</span><span class="flex gap-1">${btn('Edit', 'edit', p.id)}${btn(p.inStock === false ? 'Out of stock' : 'In stock', 'stock', p.id)}${btn('Remove', 'remove', p.id, 'text-rose-600')}</span></div>`).join('');
+};
+
+renderAdminOrders = () => {
+  const q = $('adminOrderSearch').value.toLowerCase();
+  $('adminStatsLabel').textContent = `Products: ${productsCatalog.length} • Orders: ${adminOrders.length}`;
+  $('adminOrdersList').innerHTML = adminOrders.filter((o) => String(o.id).toLowerCase().includes(q)).map((o) =>
+    `<div class="bg-white border rounded-xl p-3 text-xs space-y-1"><div class="flex justify-between font-extrabold"><span>#${esc(o.id)}</span><span>₹${Number(o.total)}</span></div><div>${esc(o.customer?.name)} • ${esc(o.customer?.phone)}<br>${esc(o.customer?.address)}</div><div>${[].concat(o.items).map((i) => `${esc(i?.name)} × ${esc(i?.qty)}`).join(', ')}</div><div class="flex gap-1 items-center">${btn('Approve', 'Approved', o._id)}${btn('Delivered', 'Delivered', o._id)}${btn('Delete', 'delorder', o._id, 'text-rose-600')}<span>${esc(o.status)}</span></div></div>`).join('') || 'No orders';
+};
+
+$('adminPanelView').addEventListener('click', (ev) => {
+  const el = ev.target.closest('[data-act]');
+  if (!el) return;
+  const { act, id } = el.dataset, ref = () => db.collection('orders').doc(id);
+  if (act === 'Approved' || act === 'Delivered') return ref().update({ status: act }).catch(fail);
+  if (act === 'delorder') return confirm('Delete this order?') && ref().delete().catch(fail);
+  const p = byId(id);
+  if (act === 'edit') {
+    const en = prompt('Name', p.en); if (!en) return;
+    const hi = prompt('Hindi name', p.hi), price = Number(prompt('Price ₹', p.price));
+    const unit = prompt('Unit', p.unit), cat = prompt('Category', p.cat);
+    if (!(price > 0)) return showToast('Invalid price');
+    Object.assign(p, { en, hi: hi || en, price, unit: unit || p.unit, cat: cat || p.cat });
+  }
+  if (act === 'stock') p.inStock = p.inStock === false;
+  if (act === 'remove') { if (!confirm('Remove product?')) return; productsCatalog = productsCatalog.filter((x) => x.id !== id); }
+  saveState(); refresh();
+});
+refresh();
+
+// Works with index.html versions whose saveState() does not sync by itself
+if (!saveState.toString().includes('pushCloudSnapshot')) {
+  const save0 = saveState;
+  saveState = (skip) => { save0(); if (!skip) pushCloudSnapshot(); };
+}
+document.querySelector('[onclick="showAdminForgotView()"]')?.remove();
+if ($('settingAdminUser')) $('settingAdminUser').closest('.bg-white').hidden = true;
+
+// Customer "My Orders" tab with invoices
+const tabs = document.createElement('div');
+tabs.className = 'grid grid-cols-2 gap-2 px-4 py-2 bg-white border-b';
+tabs.innerHTML = '<button type="button" class="py-2 rounded-xl text-xs font-extrabold bg-slate-100">🛒 Cart</button><button type="button" class="py-2 rounded-xl text-xs font-extrabold bg-slate-100">📦 My Orders</button>';
+$('cartItemsContainer').before(tabs);
+const showTab = (mine) => {
+  [...tabs.children].forEach((b, i) => { b.style.outline = i === Number(mine) ? '2px solid #15803d' : ''; });
+  $('cartOrderNowBtn').parentElement.style.display = mine ? 'none' : '';
+  if (!mine) return renderCart();
+  $('cartModalTitle').textContent = 'My Orders';
+  $('cartItemsContainer').innerHTML = orders.map((o) =>
+    `<div class="bg-white border rounded-xl p-3 text-xs space-y-1"><div class="flex justify-between font-extrabold"><span>#${esc(o.id)}</span><span>₹${Number(o.total)}</span></div><div>${new Date(o.createdAt).toLocaleString()} • Order placed</div><div>${o.items.map((i) => `${esc(i.name)} × ${Number(i.qty)}`).join(', ')}</div><button type="button" onclick="openOrderInvoicePdf('${esc(o.id)}')" class="w-full py-2 rounded-lg bg-green-700 text-white font-bold">📄 Invoice PDF</button></div>`
+  ).join('') || '<div class="text-center text-slate-500 text-xs py-8">No orders yet</div>';
+};
+tabs.children[0].onclick = () => { checkoutStep = false; showTab(false); };
+tabs.children[1].onclick = () => { checkoutStep = false; showTab(true); };
+openCartModal = (tab) => { checkoutStep = false; showTab(tab === 'orders'); openModal('cartModal'); };
+const placeAndShow = handlePlaceOrderClick;
+handlePlaceOrderClick = () => {
+  const before = orders.length;
+  placeAndShow();
+  if (orders.length > before) showTab(true);
+};
+
+// The page's "My Orders" button opened Admin login: point it to the customer's orders
+document.querySelectorAll(`[onclick="openAdminModal('orders')"]`).forEach((b) => {
+  if (!b.textContent.includes('My Orders')) return;
+  b.removeAttribute('onclick');
+  b.onclick = () => openCartModal('orders');
+});
+openCartCheckout = () => { checkoutStep = liveItems().length > 0; showTab(false); openModal('cartModal'); };
+
+// Invoice button on admin orders, and printing without a popup window
+const drawAdminOrders = renderAdminOrders;
+renderAdminOrders = () => {
+  drawAdminOrders();
+  $('adminOrdersList').querySelectorAll('[data-act="delorder"]').forEach((del) =>
+    del.insertAdjacentHTML('beforebegin', btn('📄 Invoice', 'invoice', del.dataset.id)));
+};
+$('adminPanelView').addEventListener('click', (ev) => {
+  const el = ev.target.closest('[data-act="invoice"]');
+  const o = el && adminOrders.find((x) => x._id === el.dataset.id);
+  if (!o) return;
+  const mine = orders; // numbers are forced, because order data comes from the public
+  orders = [{ ...o, total: Number(o.total), createdAt: Number(o.createdAt),
+    items: [].concat(o.items).map((i) => ({ ...i, price: Number(i?.price), qty: Number(i?.qty) })) }];
+  openOrderInvoicePdf(o.id);
+  orders = mine;
+});
+document.head.insertAdjacentHTML('beforeend', `<style>@media print {
+  body > *:not(#invoiceModal) { display: none !important; }
+  #invoiceModal { position: static !important; display: block !important; background: #fff !important; }
+  #invoiceModal > div, #invoiceSheetContent { max-height: none !important; overflow: visible !important; box-shadow: none !important; }
+}</style>`);
+printInvoicePdf = () => window.print();

@@ -287,3 +287,70 @@ handlePlaceOrderClick = () => {
   placeKeepingProfile();
   if (keep && currentUser && currentUser !== keep) { currentUser = { ...keep, ...currentUser }; saveProfile(); }
 };
+
+// Admin security: eye button, forgot/change password, auto logout, locked settings
+const eye = (input) => {
+  const b = document.createElement('button');
+  b.type = 'button'; b.textContent = '👁 Show password'; b.className = 'text-xs font-bold text-green-700';
+  b.onclick = () => { input.type = input.type === 'password' ? 'text' : 'password'; b.textContent = input.type === 'password' ? '👁 Show password' : '🙈 Hide password'; };
+  input.after(b);
+};
+const authFail = (e) => showToast('Error: ' + (e.code || e.message));
+eye($('adminPassInput'));
+const forgot = document.createElement('button');
+forgot.type = 'button'; forgot.textContent = 'Forgot password?'; forgot.className = 'w-full text-xs font-bold text-green-700';
+forgot.onclick = () => {
+  const email = $('adminUserInput').value.trim();
+  if (!email) return showToast('Pehle admin email likhein');
+  auth.sendPasswordResetEmail(email).then(() => showToast('Reset link email par bheja (spam bhi dekhein)')).catch(authFail);
+};
+$('adminLoginView').appendChild(forgot);
+
+const IDLE = 10 * 60 * 1000;
+const seen = () => localStorage.setItem('tf_admin_seen', Date.now());
+const stale = () => Date.now() - Number(localStorage.getItem('tf_admin_seen') || 0) > IDLE;
+const login = adminLogin;
+adminLogin = () => { seen(); return auth.setPersistence(firebase.auth.Auth.Persistence.SESSION).then(login); };
+auth.onAuthStateChanged((u) => { if (u?.providerData?.some((p) => p.providerId === 'password') && stale()) auth.signOut(); });
+const checkIdle = () => { if (adminLoggedIn && stale()) { auth.signOut(); showToast('Admin auto logout'); } };
+setInterval(checkIdle, 15000);
+['click', 'keydown', 'touchstart'].forEach((ev) => document.addEventListener(ev, () => { checkIdle(); if (adminLoggedIn && !stale()) seen(); }, true));
+
+const card = document.createElement('div');
+card.className = 'bg-white border rounded-xl p-4 space-y-2';
+const field = (id, type, hint) => `<input id="${id}" type="${type}" placeholder="${hint}" class="w-full px-3 py-2 rounded-lg border text-sm">`;
+card.innerHTML = `<h4 class="text-xs font-extrabold uppercase">🔐 Admin login badlein</h4>
+  ${field('curPass', 'password', 'Current password')}${field('newEmail', 'email', 'New email (optional)')}${field('newPass', 'password', 'New password (min 8, optional)')}
+  <button type="button" id="saveLogin" class="w-full py-2 rounded-lg bg-slate-900 text-white text-xs font-bold">Update</button>`;
+$('adminSettingsTab').appendChild(card);
+eye($('curPass')); eye($('newPass'));
+$('saveLogin').onclick = async () => {
+  const u = auth.currentUser, email = $('newEmail').value.trim(), pass = $('newPass').value;
+  if (!email && !pass) return showToast('Naya email ya password likhein');
+  if (pass && pass.length < 8) return showToast('Password kam se kam 8 ka ho');
+  try {
+    await u.reauthenticateWithCredential(firebase.auth.EmailAuthProvider.credential(u.email, $('curPass').value));
+    if (pass) await u.updatePassword(pass);
+    if (email) await u.verifyBeforeUpdateEmail(email);
+    $('curPass').value = $('newPass').value = $('newEmail').value = '';
+    showToast(email ? 'Naye email par verify link bheja' : 'Password badal gaya');
+  } catch (e) { authFail(e); }
+};
+
+const lockers = [];
+['settingStoreName', 'settingTagline', 'settingDeliveryFee', 'settingApkUrl', 'settingThemeColor', 'settingStoreAddress'].forEach((id) => {
+  const input = $(id);
+  if (!input) return;
+  const b = document.createElement('button');
+  b.type = 'button'; b.className = 'mt-1 text-xs font-bold text-amber-700';
+  const set = (locked) => { input.disabled = locked; input.style.opacity = locked ? 0.6 : 1; b.textContent = locked ? '🔒 Locked (tap to unlock)' : '🔓 Unlocked (tap to lock)'; };
+  b.onclick = () => set(!input.disabled);
+  set(true); input.after(b); lockers.push(set);
+});
+const saveSettingsOld = saveSiteSettings;
+saveSiteSettings = () => {
+  saveSettingsOld();
+  lockers.forEach((set) => set(true));
+  siteSettings.whatsappLocked = true; saveState();
+  if (typeof applyWhatsappLockUI === "function") applyWhatsappLockUI();
+};

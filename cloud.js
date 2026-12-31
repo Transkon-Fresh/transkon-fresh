@@ -354,3 +354,32 @@ saveSiteSettings = () => {
   siteSettings.whatsappLocked = true; saveState();
   if (typeof applyWhatsappLockUI === "function") applyWhatsappLockUI();
 };
+
+// Customers sign in with Google only: the demo OTP is hidden
+[...$('authStepPhone').children].forEach((el) => {
+  if (!el.matches('[onclick="signInWithGoogleDemo()"]')) el.style.display = 'none';
+});
+sendOtp = verifyOtp = () => {};
+
+// First Google sign-in opens the profile form (name, mobile, address)
+const phoneBox = document.createElement('input');
+phoneBox.type = 'tel'; phoneBox.maxLength = 10; phoneBox.inputMode = 'numeric';
+phoneBox.placeholder = '10-digit mobile number';
+phoneBox.className = 'w-full px-3 py-2 rounded-xl border border-slate-300 text-sm';
+$('authAddressInput').parentElement.before(phoneBox);
+const showForm = () => {
+  openAuthOld();
+  view.classList.add('hidden'); $('authStepPhone').classList.add('hidden'); $('authStepProfile').classList.remove('hidden');
+  $('authNameInput').value = currentUser.name || '';
+  phoneBox.value = currentUser.phone || '';
+  $('authAddressInput').value = currentUser.address || currentLocation || '';
+};
+const incomplete = () => !currentUser.phone || !currentUser.address;
+const googleSignIn = signInWithGoogleDemo;
+signInWithGoogleDemo = async () => { await googleSignIn(); if (auth.currentUser && currentUser && incomplete()) showForm(); };
+saveUserProfile = () => {
+  const name = $('authNameInput').value.trim(), phone = phoneBox.value.trim(), address = $('authAddressInput').value.trim();
+  if (!name || !/^[6-9]\d{9}$/.test(phone) || !address) return showToast('Naam, sahi mobile number aur address bharein');
+  currentUser = { ...currentUser, name, phone, address }; currentLocation = address;
+  saveProfile(); openAuthModal();
+};

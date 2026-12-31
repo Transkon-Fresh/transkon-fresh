@@ -12,7 +12,7 @@ adminCreds = {};
 localStorage.removeItem(STORAGE_KEYS.ADMIN_CREDS);
 cloudSyncConfig = { enabled: true, projectId: FB.projectId };
 // hidden inputs stay so the page code that fills them still works
-$('cloudProjectId').closest('.bg-white').hidden = true;
+$('cloudProjectId')?.closest('.bg-white')?.setAttribute('hidden', '');
 updateCloudUI = () => {};
 $('adminUserInput').placeholder = 'Admin email';
 

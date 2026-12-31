@@ -29,17 +29,26 @@
     @media print {
       header, nav, #toast, #stickyCart, .no-print { display: none !important; }
     }
-    .tf-mobile-dock {
-      position: fixed !important;
-      left: 0 !important;
-      right: 0 !important;
-      bottom: 0 !important;
-      z-index: 99999 !important;
-      padding-bottom: env(safe-area-inset-bottom, 0px);
-      display: grid !important;
-      visibility: visible !important;
-      opacity: 1 !important;
-      transition: transform 0.2s ease, opacity 0.2s ease;
+    .tf-header-blinkit {
+      background: #ffffff;
+      border-bottom: 1px solid #eeeeee;
+    }
+    .tf-location-pill {
+      transition: background-color 0.2s ease;
+    }
+    .tf-location-pill:hover {
+      background-color: #f8fafc;
+    }
+    .tf-search-box {
+      background: #f8f8f8;
+      border: 1px solid #e8e8e8;
+      border-radius: 12px;
+      transition: all 0.2s ease;
+    }
+    .tf-search-box:focus-within {
+      background: #ffffff;
+      border-color: #16a34a;
+      box-shadow: 0 0 0 3px rgba(22, 163, 74, 0.12);
     }
     .tf-mobile-dock.is-scrolling { opacity: 0.78 !important; }
     @media (min-width: 768px) { .tf-mobile-dock { display: none !important; } }
@@ -92,9 +101,41 @@
       #toast { left: 12px; right: 12px; bottom: 130px; text-align: center; }
     }
     @media (min-width: 1536px) { .max-w-7xl { max-width: 1440px; } }
+    /* Blinkit-style rotating search placeholder */
+    @keyframes tfPlaceholderSlide {
+      0% { transform: translateY(100%); opacity: 0; }
+      10% { transform: translateY(0); opacity: 1; }
+      25% { transform: translateY(0); opacity: 1; }
+      35% { transform: translateY(-100%); opacity: 0; }
+      100% { transform: translateY(-100%); opacity: 0; }
+    }
+    .tf-search-anim-wrap {
+      position: relative;
+      height: 20px;
+      overflow: hidden;
+      pointer-events: none;
+    }
+    .tf-search-anim-item {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      font-size: 13px;
+      color: #64748b;
+      transform: translateY(100%);
+      opacity: 0;
+      animation: tfPlaceholderSlide 12s infinite ease-in-out;
+    }
+    .tf-search-anim-item:nth-child(1) { animation-delay: 0s; }
+    .tf-search-anim-item:nth-child(2) { animation-delay: 2s; }
+    .tf-search-anim-item:nth-child(3) { animation-delay: 4s; }
+    .tf-search-anim-item:nth-child(4) { animation-delay: 6s; }
+    .tf-search-anim-item:nth-child(5) { animation-delay: 8s; }
+    .tf-search-anim-item:nth-child(6) { animation-delay: 10s; }
   </style>
 </head>
 <body class="bg-slate-50 text-slate-900 pb-20 md:pb-0">
+
   <!-- Top Header -->
   <header class="sticky top-0 z-40 bg-white text-slate-900 shadow-sm border-b border-slate-200">
     <div class="max-w-7xl mx-auto px-3 sm:px-5 py-2 flex items-center justify-between gap-2">
@@ -107,10 +148,12 @@
           Transkon <span class="text-lime-600">Fresh</span>
         </span>
       </div>
+
       <button type="button" onclick="openLocationModal()" class="hidden lg:flex items-center gap-1.5 bg-slate-100 hover:bg-slate-200 border border-slate-200 px-3 py-1.5 rounded-full text-xs font-medium text-slate-700 max-w-[230px] truncate shrink-0">
         <span class="text-rose-600">📍</span>
         <span id="headerLocationText" class="truncate">Select Location</span>
       </button>
+
       <div class="hidden lg:flex items-center gap-2 ml-auto shrink-0">
         <button type="button" onclick="toggleLang()" id="langBtn" class="px-2.5 py-1 rounded-lg bg-green-700 text-white text-xs font-bold flex items-center gap-1.5">
           <span id="langEnBadge" class="bg-white text-green-800 px-1.5 py-0.5 rounded text-[10px]">EN</span>
@@ -124,15 +167,17 @@
         </button>
         <button type="button" onclick="openAdminModal()" class="px-3 py-1.5 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 text-xs font-bold whitespace-nowrap">Admin</button>
         <button type="button" onclick="triggerApkDownload()" class="px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-semibold whitespace-nowrap">⬇ APK</button>
-        <button type="button" onclick="openCartModal('cart')" id="cartBtnDesktop" class="px-3.5 py-1.5 rounded-lg bg-green-700 hover:bg-green-800 text-white text-xs font-extrabold flex items-center gap-1.5 whitespace-nowrap shadow-sm">
+        <button type="button" onclick="openCartModal()" id="cartBtnDesktop" class="px-3.5 py-1.5 rounded-lg bg-green-700 hover:bg-green-800 text-white text-xs font-extrabold flex items-center gap-1.5 whitespace-nowrap shadow-sm">
           <span>🛒</span> <span data-i18n="cart">Cart</span> (<span id="cartCountDesktop">0</span>)
         </button>
       </div>
+
       <button type="button" onclick="toggleLang()" id="langBtnMobile" class="lg:hidden ml-auto px-2.5 py-1 rounded-lg bg-green-700 text-white text-xs font-bold shrink-0">EN | हिंदी</button>
-      <button type="button" onclick="openCartModal('cart')" id="cartBtnMobileHeader" class="lg:hidden px-2.5 py-1 rounded-lg bg-slate-900 text-white text-xs font-extrabold shrink-0">
+      <button type="button" onclick="openCartModal()" id="cartBtnMobileHeader" class="lg:hidden px-2.5 py-1 rounded-lg bg-slate-900 text-white text-xs font-extrabold shrink-0">
         🛒 <span id="cartCountMobileHeader">0</span>
       </button>
     </div>
+
     <div class="lg:hidden px-3 pb-2 flex items-center justify-between text-xs text-slate-700 border-t border-slate-100 pt-1.5">
       <button type="button" onclick="openLocationModal()" class="flex items-center gap-1 truncate">
         <span class="text-rose-600">📍</span> <span id="mobileLocationText" class="truncate">Select Location</span> <span>›</span>
@@ -171,18 +216,33 @@
             </div>
           </div>
           <button type="button" onclick="selectCategory('Daily')" class="bg-green-900/60 hover:bg-green-900 text-white text-[11px] sm:text-xs font-semibold px-2.5 sm:px-3 py-1.5 rounded-lg border border-white/20">🔥 Fresh Deals</button>
-          <button type="button" onclick="openCartModal('orders')" class="bg-green-900/60 hover:bg-green-900 text-white text-[11px] sm:text-xs font-semibold px-2.5 sm:px-3 py-1.5 rounded-lg border border-white/20">📦 My Orders</button>
+          <button type="button" onclick="openAdminModal('orders')" class="bg-green-900/60 hover:bg-green-900 text-white text-[11px] sm:text-xs font-semibold px-2.5 sm:px-3 py-1.5 rounded-lg border border-white/20">📦 My Orders</button>
           <button type="button" onclick="triggerSupportWhatsApp()" class="bg-green-900/60 hover:bg-green-900 text-white text-[11px] sm:text-xs font-semibold px-2.5 sm:px-3 py-1.5 rounded-lg border border-white/20">💬 Support</button>
         </div>
       </div>
+
       <div class="w-full lg:w-96 space-y-2.5">
         <div class="relative">
-          <span class="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 text-sm">🔍</span>
-          <input id="searchInput" type="text" oninput="renderProducts()" placeholder="Search aloo, bhindi, palak, tomato..."
-            class="w-full pl-10 pr-4 py-2.5 rounded-xl bg-white text-slate-900 text-sm shadow focus:outline-none focus:ring-2 focus:ring-lime-300" />
+          <span class="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 text-sm z-10">🔍</span>
+          <input id="searchInput" type="text"
+            oninput="renderProducts();toggleSearchPlaceholder()"
+            onfocus="toggleSearchPlaceholder()"
+            onblur="toggleSearchPlaceholder()"
+            placeholder=" "
+            aria-label="Search vegetables"
+            class="w-full pl-10 pr-4 py-2.5 rounded-xl bg-slate-50 border border-slate-200 focus:bg-white text-slate-900 text-sm shadow focus:outline-none focus:ring-2 focus:ring-lime-300" />
+          <div id="searchAnimPlaceholder" class="tf-search-anim-wrap absolute left-10 right-4 top-1/2 -translate-y-1/2">
+            <span class="tf-search-anim-item">Search &quot;potato (aloo)&quot;</span>
+            <span class="tf-search-anim-item">Search &quot;tomato (tamatar)&quot;</span>
+            <span class="tf-search-anim-item">Search &quot;onion (pyaaz)&quot;</span>
+            <span class="tf-search-anim-item">Search &quot;ladyfinger (bhindi)&quot;</span>
+            <span class="tf-search-anim-item">Search &quot;spinach (palak)&quot;</span>
+            <span class="tf-search-anim-item">Search &quot;coriander (dhania)&quot;</span>
+          </div>
         </div>
+
         <div class="md:hidden grid grid-cols-4 gap-1.5 text-[11px] font-bold">
-          <button type="button" onclick="openCartModal('cart')" class="bg-white text-green-900 py-2 rounded-xl shadow">🛒 Cart (<span id="heroCartCount">0</span>)</button>
+          <button type="button" onclick="openCartModal()" class="bg-white text-green-900 py-2 rounded-xl shadow">🛒 Cart (<span id="heroCartCount">0</span>)</button>
           <button type="button" onclick="openWishlistModal()" class="bg-white/15 text-white border border-white/20 py-2 rounded-xl">♥ Wish</button>
           <button type="button" onclick="openAuthModal()" class="bg-white/15 text-white border border-white/20 py-2 rounded-xl">👤 Login</button>
           <button type="button" onclick="openCartCheckout()" class="bg-lime-400 text-slate-950 font-extrabold py-2 rounded-xl">Order</button>
@@ -217,13 +277,13 @@
           <span>📍</span> <span data-i18n="openInMaps">Open in Google Maps ↗</span>
         </a>
       </div>
+
       <div class="space-y-2 text-xs">
         <div class="font-extrabold uppercase tracking-wider text-slate-400">Quick Links</div>
         <button type="button" onclick="openLocationModal()" class="block text-slate-300 hover:text-white">Change Delivery Area</button>
         <button type="button" onclick="openAuthModal()" class="block text-slate-300 hover:text-white">My Account &amp; Orders</button>
         <button type="button" onclick="openWishlistModal()" class="block text-slate-300 hover:text-white">Saved Wishlist</button>
-        <button type="button" onclick="openCartModal('cart')" class="block text-slate-300 hover:text-white">View Cart</button>
-        <button type="button" onclick="openCartModal('orders')" class="block text-slate-300 hover:text-white">Track My Orders</button>
+        <button type="button" onclick="openCartModal()" class="block text-slate-300 hover:text-white">View Cart</button>
         <div class="pt-2 text-slate-400">
           <div class="font-bold text-slate-200 mb-1">Delivery &amp; Support</div>
           <div>Morning Slot: 7:00 AM – 10:00 AM</div>
@@ -231,6 +291,7 @@
           <div>Direct WhatsApp Order + PDF Invoice</div>
         </div>
       </div>
+
       <div class="space-y-2.5">
         <div class="rounded-xl overflow-hidden border border-slate-800 bg-slate-900">
           <iframe
@@ -254,7 +315,7 @@
 
   <!-- Sticky Cart Bar (Mobile) -->
   <div id="stickyCart" class="md:hidden fixed left-3 right-3 z-40 hidden" style="bottom:calc(62px + env(safe-area-inset-bottom,0px))">
-    <button type="button" onclick="openCartModal('cart')" class="w-full bg-green-700 text-white rounded-xl px-4 py-3 flex justify-between text-sm font-extrabold shadow-xl">
+    <button type="button" onclick="openCartModal()" class="w-full bg-green-700 text-white rounded-xl px-4 py-3 flex justify-between text-sm font-extrabold shadow-xl">
       <span id="stickyInfo"></span>
       <span>View Cart ›</span>
     </button>
@@ -282,14 +343,14 @@
       <span data-i18n="wishlist">Wishlist</span>
       <span id="wishCountMobile" class="absolute top-1 right-3 bg-rose-500 text-white text-[9px] px-1 rounded-full">0</span>
     </button>
-    <button type="button" onclick="openCartModal('cart')" class="py-2 flex flex-col items-center gap-0.5 text-green-700 relative">
+    <button type="button" onclick="openCartModal()" class="py-2 flex flex-col items-center gap-0.5 text-green-700 relative">
       <span class="text-base">🛒</span>
       <span data-i18n="cart">Cart</span>
       <span id="cartCountMobile" class="absolute top-1 right-2 bg-green-700 text-white text-[9px] px-1.5 rounded-full">0</span>
     </button>
   </nav>
 
-  <!-- Cart Modal (with Cart Items & My Orders Dashboard Tabs) -->
+  <!-- Cart Modal -->
   <div id="cartModal" class="tf-modal-layer fixed inset-0 bg-black/50 hidden items-end sm:items-center justify-center p-0 sm:p-4">
     <div id="cartSheetCard" class="bg-slate-50 w-full max-w-lg h-[88dvh] sm:h-auto sm:max-h-[92vh] rounded-t-3xl sm:rounded-2xl flex flex-col overflow-hidden shadow-2xl border border-emerald-200/80 transition-transform duration-200 ease-out">
       <div id="cartDragHandle" role="button" tabindex="0" aria-label="Slide down to close cart"
@@ -303,16 +364,7 @@
         <h3 id="cartModalTitle" class="font-extrabold text-base text-slate-900">My Cart (0)</h3>
         <button type="button" onclick="closeModal('cartModal')" class="w-8 h-8 rounded-lg hover:bg-slate-100 text-slate-500 font-bold">✕</button>
       </div>
-      <!-- Cart / My Orders Tab Bar -->
-      <div class="bg-white border-b border-slate-200 px-4 py-2 grid grid-cols-2 gap-2 shrink-0">
-        <button type="button" id="cartTabBtnItems" onclick="switchCartTab('cart')" class="py-2 rounded-xl text-xs font-extrabold bg-green-700 text-white shadow-sm transition">
-          🛒 <span data-i18n="cartItemsTab">Cart Items</span>
-        </button>
-        <button type="button" id="cartTabBtnOrders" onclick="switchCartTab('orders')" class="py-2 rounded-xl text-xs font-extrabold bg-slate-100 text-slate-700 hover:bg-slate-200 transition">
-          📦 <span data-i18n="myOrdersTab">My Orders</span> (<span id="myOrdersTabCount">0</span>)
-        </button>
-      </div>
-      <div id="cartLocationBar" class="px-4 py-2 bg-green-50 border-b border-green-100 text-xs text-green-900 flex items-center justify-between gap-2 shrink-0">
+      <div class="px-4 py-2 bg-green-50 border-b border-green-100 text-xs text-green-900 flex items-center justify-between gap-2">
         <span class="truncate">📍 <span id="cartAddressText">Select Location</span></span>
         <button type="button" onclick="closeModal('cartModal');openLocationModal()" class="font-bold underline shrink-0">Change</button>
       </div>
@@ -367,11 +419,9 @@
             <div class="text-green-700" id="profileDisplayPhone">-</div>
             <div class="text-slate-600 mt-1" id="profileDisplayAddress">-</div>
           </div>
-          <button type="button" onclick="closeModal('authModal');openCartModal('orders')" class="w-full bg-green-700 hover:bg-green-800 text-white font-bold text-xs py-2.5 rounded-xl">
-            📦 View My Orders in Cart Dashboard
-          </button>
           <button type="button" onclick="logoutUser()" class="w-full bg-rose-50 hover:bg-rose-100 text-rose-700 font-bold text-xs py-2.5 rounded-xl border border-rose-200" data-i18n="logout">Log Out</button>
         </div>
+
         <div id="authStepPhone" class="space-y-2.5">
           <button type="button" onclick="signInWithGoogleDemo()" class="w-full py-2.5 px-3 rounded-xl border border-slate-300 hover:bg-slate-50 text-xs font-bold text-slate-800 flex items-center justify-center gap-2">
             <span class="font-extrabold text-blue-600">G</span> <span>Sign in with Google</span>
@@ -394,6 +444,7 @@
           <p id="authOtpError" class="text-[11px] font-semibold text-red-600 hidden"></p>
           <div id="demoOtpBanner" class="hidden bg-amber-50 border border-amber-300 text-amber-900 text-[11px] font-semibold px-3 py-1.5 rounded-lg"></div>
         </div>
+
         <div id="authStepProfile" class="hidden space-y-2.5">
           <div>
             <label class="block text-xs font-bold text-slate-700 mb-1" data-i18n="fullNameLabel">Full Name</label>
@@ -426,50 +477,14 @@
         <button type="button" onclick="closeModal('adminModal')" class="px-3 py-1.5 rounded-lg border border-slate-300 hover:bg-slate-50 text-xs font-bold text-slate-700">Close</button>
       </div>
 
-      <!-- Admin Login View -->
       <div id="adminLoginView" class="p-6 max-w-sm mx-auto w-full space-y-3">
         <div class="font-extrabold text-sm text-slate-900">Admin Login</div>
-        <input id="adminUserInput" type="text" placeholder="Admin Username" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-green-600" />
-        <input id="adminPassInput" type="password" placeholder="Admin Password" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-green-600" />
+        <input id="adminUserInput" type="text" placeholder="Username (admin)" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm" />
+        <input id="adminPassInput" type="password" placeholder="Password" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm" />
         <p id="adminLoginError" class="text-xs font-semibold text-red-600 hidden"></p>
         <button type="button" onclick="adminLogin()" class="w-full bg-green-700 hover:bg-green-800 text-white font-bold text-sm py-2.5 rounded-xl">Login</button>
-        <div class="text-center pt-1">
-          <button type="button" onclick="showAdminForgotView()" class="text-xs font-bold text-green-700 hover:underline">
-            Forgot Username / Password?
-          </button>
-        </div>
       </div>
 
-      <!-- Admin Forgot / Reset Credentials View -->
-      <div id="adminForgotView" class="hidden p-6 max-w-sm mx-auto w-full space-y-3 overflow-y-auto">
-        <div class="flex items-center justify-between">
-          <div class="font-extrabold text-sm text-slate-900">Reset Admin Credentials</div>
-          <button type="button" onclick="showAdminLoginView()" class="text-xs font-bold text-slate-500 hover:text-slate-800">← Back</button>
-        </div>
-        <p class="text-[11px] text-slate-600 bg-amber-50 border border-amber-200 rounded-lg p-2.5 leading-relaxed">
-          Enter your <b>Admin Recovery PIN</b> to create a new username and password. <span id="defaultPinHint">(Default first-time PIN: <b>1234</b>)</span>
-        </p>
-        <div>
-          <label class="block text-[11px] font-bold text-slate-700 mb-1">Admin Recovery PIN</label>
-          <input id="forgotPinInput" type="password" inputmode="numeric" placeholder="Enter Recovery PIN" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-green-600" />
-        </div>
-        <div>
-          <label class="block text-[11px] font-bold text-slate-700 mb-1">New Admin Username</label>
-          <input id="forgotNewUserInput" type="text" placeholder="Enter new username" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-green-600" />
-        </div>
-        <div>
-          <label class="block text-[11px] font-bold text-slate-700 mb-1">New Admin Password</label>
-          <input id="forgotNewPassInput" type="password" placeholder="Min 4 characters" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-green-600" />
-        </div>
-        <div>
-          <label class="block text-[11px] font-bold text-slate-700 mb-1">New Recovery PIN (Optional)</label>
-          <input id="forgotNewPinInput" type="password" inputmode="numeric" placeholder="Leave blank to keep current PIN" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-green-600" />
-        </div>
-        <p id="adminForgotError" class="text-xs font-semibold text-red-600 hidden"></p>
-        <button type="button" onclick="resetAdminCredentials()" class="w-full bg-green-700 hover:bg-green-800 text-white font-bold text-sm py-2.5 rounded-xl">Reset &amp; Save Credentials</button>
-      </div>
-
-      <!-- Admin Panel View -->
       <div id="adminPanelView" class="hidden flex-1 flex flex-col overflow-hidden bg-slate-50">
         <div class="bg-white border-b px-4 py-2.5 flex flex-wrap gap-2 items-center">
           <button type="button" onclick="switchAdminTab('products')" id="tabProductsBtn" class="px-3.5 py-1.5 rounded-lg text-xs font-bold bg-green-700 text-white">Products</button>
@@ -478,7 +493,6 @@
           <button type="button" onclick="adminLogout()" class="ml-auto px-3 py-1.5 rounded-lg text-xs font-bold text-rose-600 bg-rose-50">Logout</button>
         </div>
 
-        <!-- Products Tab -->
         <div id="adminProductsTab" class="flex-1 overflow-y-auto p-4 space-y-3">
           <div class="bg-white border border-slate-200 rounded-xl p-3 space-y-2.5">
             <div class="grid grid-cols-1 sm:grid-cols-5 gap-2">
@@ -497,7 +511,6 @@
           <div id="adminProductsList" class="space-y-2"></div>
         </div>
 
-        <!-- Orders Tab -->
         <div id="adminOrdersTab" class="hidden flex-1 overflow-y-auto p-4 space-y-3">
           <div class="bg-white border border-slate-200 rounded-xl p-3 space-y-2">
             <div class="grid grid-cols-2 sm:grid-cols-5 gap-2">
@@ -524,13 +537,8 @@
           <div id="adminOrdersList" class="space-y-3"></div>
         </div>
 
-        <!-- Settings Tab -->
-        <div id="adminSettingsTab" class="hidden flex-1 overflow-y-auto p-4 space-y-4">
-          <!-- Store Settings Card -->
+        <div id="adminSettingsTab" class="hidden flex-1 overflow-y-auto p-4">
           <div class="bg-white border border-slate-200 rounded-xl p-4 grid grid-cols-1 sm:grid-cols-2 gap-3 max-w-3xl">
-            <div class="sm:col-span-2">
-              <h4 class="text-xs font-extrabold uppercase tracking-wider text-slate-500">Store &amp; Order Settings</h4>
-            </div>
             <div>
               <label class="block text-xs font-bold text-slate-700 mb-1">Store Name</label>
               <input id="settingStoreName" type="text" class="w-full px-3 py-2 rounded-lg border text-xs" />
@@ -539,19 +547,9 @@
               <label class="block text-xs font-bold text-slate-700 mb-1">Tagline</label>
               <input id="settingTagline" type="text" class="w-full px-3 py-2 rounded-lg border text-xs" />
             </div>
-            <div class="sm:col-span-2">
-              <label class="block text-xs font-bold text-slate-700 mb-1">
-                Order WhatsApp Number <span id="whatsappLockStatusLabel" class="ml-1 text-[10px] font-extrabold text-amber-700">(Locked)</span>
-              </label>
-              <div class="flex items-center gap-2">
-                <input id="settingWhatsapp" type="tel" inputmode="numeric" placeholder="e.g. 919341378100"
-                  class="flex-1 min-w-0 px-3 py-2 rounded-lg border text-xs transition" />
-                <button type="button" id="toggleWhatsappLockBtn" onclick="toggleWhatsappLock()"
-                  class="px-3.5 py-2 rounded-lg text-xs font-extrabold shrink-0 border transition">
-                  🔒 Locked
-                </button>
-              </div>
-              <p class="text-[11px] text-slate-500 mt-1">Unlock to edit the WhatsApp number where all orders, bills &amp; support messages are sent (include country code, e.g. 91XXXXXXXXXX).</p>
+            <div>
+              <label class="block text-xs font-bold text-slate-700 mb-1">WhatsApp Number (Locked)</label>
+              <input id="settingWhatsapp" type="text" value="919341378100" readonly disabled class="w-full px-3 py-2 rounded-lg border border-slate-200 bg-slate-100 text-slate-600 text-xs cursor-not-allowed" />
             </div>
             <div>
               <label class="block text-xs font-bold text-slate-700 mb-1">Delivery Fee (₹)</label>
@@ -565,90 +563,10 @@
               <label class="block text-xs font-bold text-slate-700 mb-1">Brand Theme Color</label>
               <input id="settingThemeColor" type="color" class="w-full h-9 rounded-lg border p-1" />
             </div>
-            <div>
-              <label class="block text-xs font-bold text-slate-700 mb-1">Store Address</label>
-              <input id="settingStoreAddress" type="text" class="w-full px-3 py-2 rounded-lg border text-xs" />
-            </div>
             <div class="sm:col-span-2 flex flex-wrap gap-2 pt-2">
               <button type="button" onclick="saveSiteSettings()" class="bg-green-700 hover:bg-green-800 text-white font-bold text-xs px-4 py-2 rounded-lg">Save All Changes</button>
               <button type="button" onclick="resetCatalog60()" class="bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-200 font-bold text-xs px-4 py-2 rounded-lg">Reset 60 Catalog</button>
               <button type="button" onclick="factoryResetSite()" class="ml-auto bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 font-bold text-xs px-4 py-2 rounded-lg">Factory Reset Site</button>
-            </div>
-          </div>
-
-          <!-- Backup & Restore JSON Card -->
-          <div class="bg-white border border-slate-200 rounded-xl p-4 space-y-3 max-w-3xl">
-            <div class="flex items-center justify-between flex-wrap gap-2">
-              <div>
-                <h4 class="text-xs font-extrabold uppercase tracking-wider text-slate-700">💾 Backup &amp; Restore Data (JSON)</h4>
-                <p id="backupMetaText" class="text-[11px] text-slate-500">Auto-snapshot active in localStorage.</p>
-              </div>
-              <div class="flex flex-wrap gap-2">
-                <button type="button" onclick="exportAdminBackup()" class="bg-emerald-700 hover:bg-emerald-800 text-white font-bold text-xs px-3.5 py-2 rounded-lg">⬇ Export Backup</button>
-                <label class="bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-300 font-bold text-xs px-3.5 py-2 rounded-lg cursor-pointer">
-                  ⬆ Import Backup
-                  <input id="importBackupInput" type="file" accept="application/json,.json" onchange="importAdminBackup(event)" class="hidden" />
-                </label>
-              </div>
-            </div>
-          </div>
-
-          <!-- Optional Firebase Firestore REST Cloud Sync Card -->
-          <div class="bg-white border border-slate-200 rounded-xl p-4 grid grid-cols-1 sm:grid-cols-3 gap-3 max-w-3xl">
-            <div class="sm:col-span-3 flex items-center justify-between flex-wrap gap-2">
-              <div>
-                <h4 class="text-xs font-extrabold uppercase tracking-wider text-slate-700">☁️ Optional Cloud Sync (Firestore REST)</h4>
-                <p class="text-[11px] text-slate-500">Sync products, orders &amp; settings across devices. Works offline with localStorage if left disabled.</p>
-              </div>
-              <label class="inline-flex items-center gap-2 text-xs font-bold text-slate-700 cursor-pointer">
-                <input id="cloudSyncEnabled" type="checkbox" class="w-4 h-4 accent-green-700" />
-                <span>Enable Sync</span>
-              </label>
-            </div>
-            <div>
-              <label class="block text-xs font-bold text-slate-700 mb-1">Firebase Project ID</label>
-              <input id="cloudProjectId" type="text" placeholder="transkon-fresh-prod" class="w-full px-3 py-2 rounded-lg border text-xs" />
-            </div>
-            <div>
-              <label class="block text-xs font-bold text-slate-700 mb-1">Collection / Doc ID</label>
-              <input id="cloudDocId" type="text" placeholder="storefront_main" class="w-full px-3 py-2 rounded-lg border text-xs" />
-            </div>
-            <div>
-              <label class="block text-xs font-bold text-slate-700 mb-1">Web API Key (Optional)</label>
-              <input id="cloudApiKey" type="password" placeholder="AIza..." class="w-full px-3 py-2 rounded-lg border text-xs" />
-            </div>
-            <div class="sm:col-span-3 flex flex-wrap items-center gap-2 pt-1">
-              <button type="button" onclick="saveCloudSyncConfig()" class="bg-slate-900 hover:bg-slate-800 text-white font-bold text-xs px-3.5 py-2 rounded-lg">Save Cloud Config</button>
-              <button type="button" onclick="pushCloudSnapshot()" class="bg-green-700 hover:bg-green-800 text-white font-bold text-xs px-3.5 py-2 rounded-lg">↑ Push to Cloud</button>
-              <button type="button" onclick="pullCloudSnapshot()" class="bg-sky-700 hover:bg-sky-800 text-white font-bold text-xs px-3.5 py-2 rounded-lg">↓ Pull from Cloud</button>
-              <span id="cloudSyncStatusText" class="text-[11px] font-semibold text-slate-500 ml-auto">Offline mode</span>
-            </div>
-          </div>
-
-          <!-- Admin Login Credentials Card -->
-          <div class="bg-white border border-slate-200 rounded-xl p-4 grid grid-cols-1 sm:grid-cols-3 gap-3 max-w-3xl">
-            <div class="sm:col-span-3 flex items-center justify-between flex-wrap gap-2">
-              <div>
-                <h4 class="text-xs font-extrabold uppercase tracking-wider text-slate-700">🔐 Admin Login Credentials</h4>
-                <p class="text-[11px] text-slate-500">Change your Admin username, password, or recovery PIN anytime.</p>
-              </div>
-              <span class="text-[11px] font-bold bg-emerald-50 text-emerald-800 border border-emerald-200 px-2.5 py-1 rounded-full">Current user: <span id="currentAdminUserBadge">admin</span></span>
-            </div>
-            <div>
-              <label class="block text-xs font-bold text-slate-700 mb-1">New Username</label>
-              <input id="settingAdminUser" type="text" placeholder="admin" class="w-full px-3 py-2 rounded-lg border text-xs" />
-            </div>
-            <div>
-              <label class="block text-xs font-bold text-slate-700 mb-1">New Password</label>
-              <input id="settingAdminPass" type="password" placeholder="Leave blank to keep" class="w-full px-3 py-2 rounded-lg border text-xs" />
-            </div>
-            <div>
-              <label class="block text-xs font-bold text-slate-700 mb-1">Recovery PIN</label>
-              <input id="settingAdminPin" type="password" inputmode="numeric" placeholder="Leave blank to keep" class="w-full px-3 py-2 rounded-lg border text-xs" />
-            </div>
-            <div class="sm:col-span-3 flex items-center justify-between gap-2 pt-1">
-              <p id="adminCredSaveMsg" class="text-[11px] font-semibold text-emerald-700 hidden"></p>
-              <button type="button" onclick="updateAdminCredentialsFromSettings()" class="bg-slate-900 hover:bg-slate-800 text-white font-bold text-xs px-4 py-2 rounded-lg">Update Login Credentials</button>
             </div>
           </div>
         </div>
@@ -671,14 +589,6 @@
   </div>
 
   <script>
-    function getCustomerOrders() {
-      return currentUser && currentUser.phone ? orders.filter((o) => o.customer && o.customer.phone === currentUser.phone) : orders;
-    }
-    function ensureMobileDockVisible() {
-      const d = document.getElementById('mobileBottomDock');
-      if (d) d.classList.remove('is-scrolling');
-    }
-
     const STORAGE_KEYS = {
       CART: 'tf_cart_v1',
       WISHLIST: 'tf_wish_v1',
@@ -687,14 +597,10 @@
       ORDERS: 'tf_orders_v1',
       SETTINGS: 'tf_settings_v1',
       LANG: 'tf_lang_v1',
-      PRODUCTS: 'tf_products_v60_v1',
-      ADMIN_CREDS: 'tf_admin_creds_v1',
-      BACKUP: 'tf_backup_snapshot_v1',
-      CLOUD_SYNC: 'tf_cloud_sync_v1'
+      PRODUCTS: 'tf_products_v60_v1'
     };
 
-    const DEFAULT_WHATSAPP = '919341378100';
-    const DEFAULT_ADMIN_CREDS = {};
+    const LOCKED_WHATSAPP = '919341378100';
     const SITE_MOTTO = 'Fresh Choices for a Healthy Lifestyle!';
 
     const BASE_ITEMS = [
@@ -751,16 +657,14 @@
 
     const I18N = {
       en: {
-        cart: 'Cart', cartItemsTab: 'Cart Items', myOrdersTab: 'My Orders',
-        heroTitle: 'Farm-Fresh Transkon Fresh Delivered Fast', heroSub: '60+ daily essentials • Direct WhatsApp order • Styled PDF invoice',
+        cart: 'Cart', heroTitle: 'Farm-Fresh Transkon Fresh Delivered Fast', heroSub: '60+ daily essentials • Direct WhatsApp order • Styled PDF invoice',
         browseCatalog: 'Browse Catalog', storeAddressLabel: 'Store Location:', openInMaps: 'Open in Google Maps ↗', home: 'Home',
         categories: 'Categories', wishlist: 'Wishlist', totalPayable: 'Total Payable', placeOrder: 'PLACE ORDER', signInTitle: 'Sign In to Transkon Fresh',
         sendOtp: 'Send OTP', verifyOtp: 'Verify', fullNameLabel: 'Full Name', deliveryAddrLabel: 'Delivery Address', saveContinue: 'Save & Continue',
         logout: 'Log Out', selectLocation: 'Select Delivery Location', saveLocation: 'Save Location'
       },
       hi: {
-        cart: 'कार्ट', cartItemsTab: 'कार्ट सामान', myOrdersTab: 'मेरे ऑर्डर',
-        heroTitle: 'खेत जैसी ताज़ी सब्ज़ियाँ अब आपके घर पर', heroSub: '60+ दैनिक ज़रूरतें • सीधा WhatsApp ऑर्डर • PDF बिल',
+        cart: 'कार्ट', heroTitle: 'खेत जैसी ताज़ी सब्ज़ियाँ अब आपके घर पर', heroSub: '60+ दैनिक ज़रूरतें • सीधा WhatsApp ऑर्डर • PDF बिल',
         browseCatalog: 'कैटलॉग देखें', storeAddressLabel: 'दुकान का पता:', openInMaps: 'गूगल मैप में खोलें ↗', home: 'होम',
         categories: 'श्रेणियाँ', wishlist: 'विशलिस्ट', totalPayable: 'कुल भुगतान', placeOrder: 'ऑर्डर करें', signInTitle: 'साइन इन / अकाउंट',
         sendOtp: 'OTP भेजें', verifyOtp: 'सत्यापित करें', fullNameLabel: 'पूरा नाम', deliveryAddrLabel: 'डिलीवरी का पता', saveContinue: 'सेव करें और आगे बढ़ें',
@@ -787,95 +691,22 @@
     const savedLoc = (localStorage.getItem(STORAGE_KEYS.LOCATION) || '').trim();
     let currentLocation = savedLoc && !/deo|aurangabad/i.test(savedLoc) ? savedLoc : '';
     let orders = safeParse(STORAGE_KEYS.ORDERS, []);
-    let adminCreds = Object.assign({}, DEFAULT_ADMIN_CREDS, safeParse(STORAGE_KEYS.ADMIN_CREDS, {}));
-    let cloudSyncConfig = Object.assign({
-      enabled: false,
-      projectId: '',
-      docId: 'storefront_main',
-      apiKey: '',
-      lastSync: ''
-    }, safeParse(STORAGE_KEYS.CLOUD_SYNC, {}));
     let siteSettings = Object.assign({
       storeName: 'Transkon Fresh',
       tagline: '60+ daily essentials • Direct WhatsApp order • Styled PDF invoice',
-      whatsapp: DEFAULT_WHATSAPP,
-      whatsappLocked: true,
+      whatsapp: LOCKED_WHATSAPP,
       deliveryFee: 25,
       apkUrl: 'https://appdropper.in/transkon-fresh',
       themeColor: '#15803d',
       address: 'Ramesh Chowk, Deo, Aurangabad, Bihar — 824202'
     }, safeParse(STORAGE_KEYS.SETTINGS, {}));
-
-    // Recover primary slices from the latest local snapshot if missing or corrupted
-    (function recoverFromSnapshotIfNeeded() {
-      const snap = safeParse(STORAGE_KEYS.BACKUP, null);
-      if (!snap || typeof snap !== 'object') return;
-      if (!Array.isArray(productsCatalog) || !productsCatalog.length) {
-        if (Array.isArray(snap.productsCatalog) && snap.productsCatalog.length) productsCatalog = snap.productsCatalog;
-      }
-      if (!Array.isArray(orders) && Array.isArray(snap.orders)) {
-        orders = snap.orders;
-      }
-      if ((!localStorage.getItem(STORAGE_KEYS.SETTINGS) || !siteSettings.storeName) && snap.siteSettings) {
-        siteSettings = Object.assign({}, siteSettings, snap.siteSettings);
-      }
-      if ((!localStorage.getItem(STORAGE_KEYS.ADMIN_CREDS) || !adminCreds.password) && snap.adminCreds) {
-        adminCreds = Object.assign({}, adminCreds, snap.adminCreds);
-      }
-    })();
-
-    // Helper returning the currently active WhatsApp number configured by Admin
-    function getActiveWhatsApp() {
-      const cleaned = String(siteSettings.whatsapp || DEFAULT_WHATSAPP).replace(/\D/g, '');
-      return cleaned || DEFAULT_WHATSAPP;
-    }
-
-    function writeStorageSafe(key, value) {
-      try {
-        const serialized = typeof value === 'string' ? value : JSON.stringify(value);
-        localStorage.setItem(key, serialized);
-        return true;
-      } catch (err) {
-        console.warn('Storage write failed for', key, err);
-        showToast('Storage quota full or blocked! Export a JSON backup in Admin → Settings.');
-        return false;
-      }
-    }
-
-    function compressImageFile(file, maxDim = 480, quality = 0.72) {
-      return new Promise((resolve) => {
-        if (!file) return resolve('');
-        const reader = new FileReader();
-        reader.onload = () => {
-          const img = new Image();
-          img.onload = () => {
-            const scale = Math.min(1, maxDim / Math.max(img.width || 1, img.height || 1));
-            const canvas = document.createElement('canvas');
-            canvas.width = Math.max(1, Math.round((img.width || maxDim) * scale));
-            canvas.height = Math.max(1, Math.round((img.height || maxDim) * scale));
-            const ctx = canvas.getContext('2d');
-            if (!ctx) return resolve(String(reader.result || ''));
-            ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-            try {
-              resolve(canvas.toDataURL('image/jpeg', quality));
-            } catch (_) {
-              resolve(String(reader.result || ''));
-            }
-          };
-          img.onerror = () => resolve(String(reader.result || ''));
-          img.src = String(reader.result || '');
-        };
-        reader.onerror = () => resolve('');
-        reader.readAsDataURL(file);
-      });
-    }
+    siteSettings.whatsapp = LOCKED_WHATSAPP;
 
     let pendingPhone = '';
     let generatedOtp = '';
     let pendingCheckoutAfterAuth = false;
     let adminLoggedIn = false;
     let checkoutStep = false;
-    let activeCartTab = 'cart'; // 'cart' | 'orders'
     let scrollIdleTimer = null;
 
     const tx = (en, hi) => (lang === 'en' ? en : hi);
@@ -886,180 +717,31 @@
     const stepper = (id, q) => `<div class="flex items-center justify-between border border-green-600 rounded-lg overflow-hidden"><button type="button" aria-label="minus" onclick="updateCartQty('${id}',-1)" class="w-9 h-9 bg-green-50 text-green-800 text-lg font-extrabold">−</button><span class="px-3 text-sm font-extrabold">${q}</span><button type="button" aria-label="plus" onclick="updateCartQty('${id}',1)" class="w-9 h-9 bg-green-700 text-white text-lg font-extrabold">+</button></div>`;
 
     function saveState() {
-      const okProducts = writeStorageSafe(STORAGE_KEYS.PRODUCTS, productsCatalog);
-      const okOrders = writeStorageSafe(STORAGE_KEYS.ORDERS, orders);
-      const okSettings = writeStorageSafe(STORAGE_KEYS.SETTINGS, siteSettings);
-      const okCreds = writeStorageSafe(STORAGE_KEYS.ADMIN_CREDS, adminCreds);
-      writeStorageSafe(STORAGE_KEYS.CART, cart);
-      writeStorageSafe(STORAGE_KEYS.WISHLIST, wishlist);
-      writeStorageSafe(STORAGE_KEYS.USER, currentUser);
-      writeStorageSafe(STORAGE_KEYS.LOCATION, currentLocation || '');
-      writeStorageSafe(STORAGE_KEYS.CLOUD_SYNC, cloudSyncConfig);
-      writeStorageSafe(STORAGE_KEYS.LANG, lang);
-
-      if (okProducts && okOrders && okSettings && okCreds) {
-        writeStorageSafe(STORAGE_KEYS.BACKUP, {
-          savedAt: new Date().toISOString(),
-          productsCatalog,
-          orders,
-          siteSettings,
-          adminCreds
-        });
-      }
-      updateBackupMetaUI();
-    }
-
-    function updateBackupMetaUI() {
-      const meta = document.getElementById('backupMetaText');
-      if (!meta) return;
-      const snap = safeParse(STORAGE_KEYS.BACKUP, null);
-      const stamp = snap?.savedAt ? new Date(snap.savedAt).toLocaleString() : 'Not saved yet';
-      meta.textContent = `Auto-snapshot: ${stamp} • ${orders.length} orders • ${productsCatalog.length} products`;
-    }
-
-    function exportAdminBackup() {
-      const payload = {
-        app: 'Transkon Fresh',
-        version: 1,
-        exportedAt: new Date().toISOString(),
-        productsCatalog,
-        orders,
-        siteSettings,
-        adminCreds
-      };
-      const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = `transkon-fresh-backup-${new Date().toISOString().slice(0, 10)}.json`;
-      a.click();
-      URL.revokeObjectURL(url);
-      showToast('JSON backup downloaded!');
-    }
-
-    function importAdminBackup(event) {
-      const file = event?.target?.files?.[0];
-      if (!file) return;
-      const reader = new FileReader();
-      reader.onload = () => {
-        try {
-          const data = JSON.parse(String(reader.result || '{}'));
-          if (!Array.isArray(data.productsCatalog) || !Array.isArray(data.orders) || !data.siteSettings) {
-            showToast('Invalid backup file structure.');
-            return;
-          }
-          productsCatalog = data.productsCatalog;
-          orders = data.orders;
-          siteSettings = Object.assign({}, siteSettings, data.siteSettings);
-          if (data.adminCreds && data.adminCreds.username && data.adminCreds.password) {
-            adminCreds = Object.assign({}, adminCreds, data.adminCreds);
-          }
-          saveState();
-          updateBadges();
-          renderProducts();
-          renderAdminProducts();
-          renderAdminOrders();
-          populateSettingsInputs();
-          showToast('Backup restored successfully!');
-        } catch (err) {
-          console.error('Import error:', err);
-          showToast('Could not parse JSON backup file.');
-        } finally {
-          event.target.value = '';
-        }
-      };
-      reader.readAsText(file);
-    }
-
-    function getFirestoreDocUrl() {
-      const projectId = (cloudSyncConfig.projectId || '').trim();
-      const docId = (cloudSyncConfig.docId || 'storefront_main').trim();
-      if (!projectId) return '';
-      const base = `https://firestore.googleapis.com/v1/projects/${encodeURIComponent(projectId)}/databases/(default)/documents/transkon_storefront/${encodeURIComponent(docId)}`;
-      const key = (cloudSyncConfig.apiKey || '').trim();
-      return key ? `${base}?key=${encodeURIComponent(key)}` : base;
-    }
-
-    function saveCloudSyncConfig() {
-      cloudSyncConfig.enabled = Boolean(document.getElementById('cloudSyncEnabled')?.checked);
-      cloudSyncConfig.projectId = (document.getElementById('cloudProjectId')?.value || '').trim();
-      cloudSyncConfig.docId = (document.getElementById('cloudDocId')?.value || 'storefront_main').trim() || 'storefront_main';
-      cloudSyncConfig.apiKey = (document.getElementById('cloudApiKey')?.value || '').trim();
-      saveState();
-      updateCloudSyncStatusUI();
-      showToast('Cloud sync settings saved.');
-    }
-
-    function updateCloudSyncStatusUI() {
-      const el = document.getElementById('cloudSyncStatusText');
-      if (!el) return;
-      if (!cloudSyncConfig.enabled || !cloudSyncConfig.projectId) {
-        el.textContent = 'Offline mode (localStorage)';
-        return;
-      }
-      el.textContent = cloudSyncConfig.lastSync
-        ? `Synced: ${new Date(cloudSyncConfig.lastSync).toLocaleTimeString()}`
-        : 'Ready to sync';
-    }
-
-    async function pushCloudSnapshot() {
-      saveCloudSyncConfig();
-      const url = getFirestoreDocUrl();
-      if (!url) { showToast('Enter Firebase Project ID first.'); return; }
+      siteSettings.whatsapp = LOCKED_WHATSAPP;
       try {
-        const snapshotJson = JSON.stringify({
-          exportedAt: new Date().toISOString(),
-          productsCatalog,
-          orders,
-          siteSettings
-        });
-        const res = await fetch(url, {
-          method: 'PATCH',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            fields: {
-              payloadJson: { stringValue: snapshotJson },
-              updatedAt: { stringValue: new Date().toISOString() }
-            }
-          })
-        });
-        if (!res.ok) throw new Error(`HTTP ${res.status}`);
-        cloudSyncConfig.lastSync = new Date().toISOString();
-        saveState();
-        updateCloudSyncStatusUI();
-        showToast('Pushed snapshot to Firestore!');
-      } catch (err) {
-        console.warn('Cloud push failed:', err);
-        showToast('Cloud push failed. Check Project ID / rules.');
-      }
+        localStorage.setItem(STORAGE_KEYS.PRODUCTS, JSON.stringify(productsCatalog));
+        localStorage.setItem(STORAGE_KEYS.CART, JSON.stringify(cart));
+        localStorage.setItem(STORAGE_KEYS.WISHLIST, JSON.stringify(wishlist));
+        localStorage.setItem(STORAGE_KEYS.USER, JSON.stringify(currentUser));
+        localStorage.setItem(STORAGE_KEYS.LOCATION, currentLocation || '');
+        localStorage.setItem(STORAGE_KEYS.ORDERS, JSON.stringify(orders));
+        localStorage.setItem(STORAGE_KEYS.SETTINGS, JSON.stringify(siteSettings));
+        localStorage.setItem(STORAGE_KEYS.LANG, lang);
+      } catch (_) {}
     }
 
-    async function pullCloudSnapshot() {
-      saveCloudSyncConfig();
-      const url = getFirestoreDocUrl();
-      if (!url) { showToast('Enter Firebase Project ID first.'); return; }
-      try {
-        const res = await fetch(url);
-        if (!res.ok) throw new Error(`HTTP ${res.status}`);
-        const doc = await res.json();
-        const raw = doc?.fields?.payloadJson?.stringValue;
-        if (!raw) { showToast('No cloud snapshot found yet.'); return; }
-        const data = JSON.parse(raw);
-        if (Array.isArray(data.productsCatalog) && data.productsCatalog.length) productsCatalog = data.productsCatalog;
-        if (Array.isArray(data.orders)) orders = data.orders;
-        if (data.siteSettings) siteSettings = Object.assign({}, siteSettings, data.siteSettings);
-        cloudSyncConfig.lastSync = new Date().toISOString();
-        saveState();
-        updateBadges();
-        renderProducts();
-        renderAdminProducts();
-        renderAdminOrders();
-        populateSettingsInputs();
-        updateCloudSyncStatusUI();
-        showToast('Pulled latest snapshot from Firestore!');
-      } catch (err) {
-        console.warn('Cloud pull failed:', err);
-        showToast('Cloud pull failed. Check Project ID / rules.');
+    function ensureMobileDockVisible() {
+      const dock = document.getElementById('mobileBottomDock');
+      if (!dock) return;
+      if (window.innerWidth < 768) {
+        dock.style.setProperty('display', 'grid', 'important');
+        dock.style.setProperty('position', 'fixed', 'important');
+        dock.style.setProperty('bottom', '0px', 'important');
+        dock.style.setProperty('visibility', 'visible', 'important');
+        dock.style.setProperty('opacity', '1', 'important');
+        dock.classList.remove('is-scrolling');
+      } else {
+        dock.style.setProperty('display', 'none', 'important');
       }
     }
 
@@ -1080,11 +762,18 @@
     }
 
     function scrollToTop() { window.scrollTo({ top: 0, behavior: 'smooth' }); }
+    function toggleSearchPlaceholder() {
+      const input = document.getElementById('searchInput');
+      const wrap = document.getElementById('searchAnimPlaceholder');
+      if (!input || !wrap) return;
+      wrap.classList.toggle('hidden', input.value.length > 0 || document.activeElement === input);
+    }
     function focusSearch() {
       const s = document.getElementById('searchInput');
       if (!s) return;
       s.scrollIntoView({ behavior: 'smooth', block: 'center' });
       s.focus();
+      toggleSearchPlaceholder();
     }
     function toggleBrowseDropdown() { document.getElementById('browseDropdown').classList.toggle('hidden'); }
     function selectCategory(cat) { selectedCategory = cat; renderCategories(); renderProducts(); }
@@ -1136,6 +825,7 @@
     }
 
     function toggleLang() { lang = lang === 'en' ? 'hi' : 'en'; saveState(); applyLanguage(); }
+
     function applyLanguage() {
       document.querySelectorAll('[data-i18n]').forEach((el) => {
         const key = el.getAttribute('data-i18n');
@@ -1161,18 +851,19 @@
       if (hdrWish) hdrWish.textContent = wishlist.length;
       document.getElementById('wishCountDesktop').textContent = wishlist.length;
       document.getElementById('wishCountMobile').textContent = wishlist.length;
-      const myOrdersCountEl = document.getElementById('myOrdersTabCount');
-      if (myOrdersCountEl) myOrdersCountEl.textContent = getCustomerOrders().length;
+
       const locLabel = currentLocation || tx('Select Location', 'लोकेशन चुनें');
       document.getElementById('headerLocationText').textContent = locLabel;
       document.getElementById('mobileLocationText').textContent = locLabel;
       document.getElementById('cartAddressText').textContent = locLabel;
       document.getElementById('footerAddressText').textContent = siteSettings.address;
       document.getElementById('heroTaglineEl').textContent = siteSettings.tagline || I18N[lang].heroSub;
+
       const name = currentUser ? currentUser.name : (lang === 'en' ? 'Sign In' : 'साइन इन');
       document.getElementById('authBtnText').textContent = name;
       document.getElementById('authBtnMobileText').textContent = currentUser ? name.split(' ')[0] : (lang === 'en' ? 'Account' : 'अकाउंट');
       document.getElementById('adminStatsLabel').textContent = `Products: ${productsCatalog.length} • Orders: ${orders.length}`;
+
       const sticky = document.getElementById('stickyCart');
       if (sticky) {
         sticky.classList.toggle('hidden', !totalItems);
@@ -1226,25 +917,8 @@
     function moveToWishlistFromCart(id) { if (!wishlist.includes(id)) wishlist.push(id); removeFromCart(id); showToast(tx('Saved for later', 'बाद के लिए रखा गया')); }
     function toggleWishlist(id) { if (wishlist.includes(id)) wishlist = wishlist.filter((x) => x !== id); else wishlist.push(id); saveState(); updateBadges(); renderProducts(); renderWishlist(); }
 
-    function openCartModal(tab = 'cart') {
-      activeCartTab = tab;
-      checkoutStep = false;
-      renderCart();
-      openModal('cartModal');
-    }
-
-    function openCartCheckout() {
-      activeCartTab = 'cart';
-      checkoutStep = liveItems().length > 0;
-      renderCart();
-      openModal('cartModal');
-    }
-
-    function switchCartTab(tab) {
-      activeCartTab = tab;
-      if (tab === 'orders') checkoutStep = false;
-      renderCart();
-    }
+    function openCartModal() { checkoutStep = false; renderCart(); openModal('cartModal'); }
+    function openCartCheckout() { checkoutStep = liveItems().length > 0; renderCart(); openModal('cartModal'); }
 
     function initCartSheetSlide() {
       const handle = document.getElementById('cartDragHandle');
@@ -1252,6 +926,7 @@
       const hint = document.getElementById('cartSlideHint');
       if (!handle || !sheet) return;
       let startY = 0, startTime = 0, deltaY = 0, dragging = false;
+
       const resetSheet = () => {
         dragging = false;
         handle.classList.remove('is-dragging');
@@ -1259,11 +934,13 @@
         sheet.style.transform = 'translateY(0)';
         if (hint) hint.textContent = 'Slide ↓';
       };
+
       const onStart = (clientY) => {
         startY = clientY; startTime = Date.now(); deltaY = 0; dragging = true;
         handle.classList.add('is-dragging');
         sheet.style.transition = 'none';
       };
+
       const onMove = (clientY) => {
         if (!dragging) return;
         const dy = Math.max(0, clientY - startY);
@@ -1272,6 +949,7 @@
         sheet.style.transform = `translateY(${damped}px)`;
         if (hint) hint.textContent = dy > 68 ? 'Release ✕' : 'Slide ↓';
       };
+
       const onEnd = () => {
         if (!dragging) return;
         const elapsed = Math.max(1, Date.now() - startTime);
@@ -1294,10 +972,12 @@
         }
         deltaY = 0;
       };
+
       handle.addEventListener('touchstart', (e) => { if (e.touches && e.touches.length) onStart(e.touches[0].clientY); }, { passive: true });
       handle.addEventListener('touchmove', (e) => { if (e.touches && e.touches.length) onMove(e.touches[0].clientY); }, { passive: true });
       handle.addEventListener('touchend', onEnd, { passive: true });
       handle.addEventListener('touchcancel', resetSheet, { passive: true });
+
       handle.addEventListener('pointerdown', (e) => {
         if (e.pointerType === 'touch') return;
         onStart(e.clientY);
@@ -1315,132 +995,24 @@
       handle.addEventListener('pointercancel', resetSheet);
     }
 
-    function renderMyOrdersInCart(box) {
-      const custOrders = getCustomerOrders();
-      let html = '';
-
-      if (!currentUser) {
-        html += `<div class="bg-amber-50 border border-amber-200 rounded-xl p-3.5 text-center space-y-2">
-          <p class="text-xs font-semibold text-amber-900">${tx('Sign in or create an account to view and sync all your orders.', 'अपने सभी ऑर्डर देखने के लिए साइन इन या अकाउंट बनाएं।')}</p>
-          <button type="button" onclick="closeModal('cartModal');openAuthModal()" class="bg-green-700 hover:bg-green-800 text-white text-xs font-bold px-4 py-2 rounded-lg shadow-sm">
-            👤 ${tx('Sign In / Create Account', 'साइन इन / अकाउंट बनाएं')}
-          </button>
-        </div>`;
-      } else {
-        html += `<div class="bg-green-50 border border-green-200 rounded-xl px-3.5 py-2.5 flex items-center justify-between text-xs">
-          <div>
-            <div class="font-extrabold text-green-900">${esc(currentUser.name)}</div>
-            <div class="text-green-700">${currentUser.phone ? '+91 ' + esc(currentUser.phone) : 'Account'}</div>
-          </div>
-          <span class="bg-white border border-green-200 text-green-800 font-bold px-2.5 py-1 rounded-full">${custOrders.length} ${tx('Orders', 'ऑर्डर')}</span>
-        </div>`;
-      }
-
-      if (!custOrders.length) {
-        html += `<div class="bg-white rounded-xl border border-slate-200 p-8 text-center space-y-2">
-          <div class="text-4xl">📦</div>
-          <div class="font-bold text-sm text-slate-800">${tx('No orders found yet', 'अभी तक कोई ऑर्डर नहीं मिला')}</div>
-          <p class="text-xs text-slate-500">${tx('Orders you place will appear right here with invoice & live status.', 'आपके ऑर्डर बिल और स्टेटस के साथ यहाँ दिखेंगे।')}</p>
-          <button type="button" onclick="closeModal('cartModal')" class="mt-2 bg-green-700 text-white font-bold text-xs px-5 py-2 rounded-lg">${tx('Start Shopping', 'खरीदारी शुरू करें')}</button>
-        </div>`;
-        box.innerHTML = html;
-        return;
-      }
-
-      const statusBadge = (status) => {
-        const st = String(status || 'Pending');
-        if (st === 'Approved') return `<span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-emerald-100 text-emerald-800">✓ Approved</span>`;
-        if (st === 'Unavailable') return `<span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-rose-100 text-rose-800">✕ Unavailable</span>`;
-        return `<span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-amber-100 text-amber-800">⏳ Pending</span>`;
-      };
-
-      html += custOrders.map((o) => `
-        <div class="bg-white rounded-xl border border-slate-200 p-3.5 shadow-sm space-y-2.5">
-          <div class="flex items-start justify-between gap-2">
-            <div>
-              <div class="flex items-center gap-2 flex-wrap">
-                <span class="font-extrabold text-sm text-slate-900">#${esc(o.id)}</span>
-                ${statusBadge(o.status)}
-              </div>
-              <div class="text-[11px] text-slate-500 mt-0.5">${new Date(o.createdAt).toLocaleString()}</div>
-              <div class="text-[11px] text-slate-600 mt-0.5">🕒 ${esc(o.slot || 'Standard')}</div>
-            </div>
-            <div class="text-right">
-              <div class="text-[10px] uppercase font-bold text-slate-400">Total</div>
-              <div class="font-extrabold text-base text-green-800">₹${o.total}</div>
-            </div>
-          </div>
-          <div class="border-t border-slate-100 pt-2 space-y-1 text-xs">
-            ${(o.items || []).map((i) => `
-              <div class="flex items-center justify-between gap-2">
-                <span class="${i.available === false ? 'line-through-red' : 'text-slate-800 font-medium'} truncate">
-                  ${esc(i.name)} (${esc(i.unit || '1 kg')} × ${i.qty})
-                </span>
-                <span class="${i.available === false ? 'line-through-red' : 'font-bold text-slate-900'} shrink-0">
-                  ₹${i.price * i.qty}
-                </span>
-              </div>
-            `).join('')}
-          </div>
-          <div class="grid grid-cols-2 gap-2 pt-1">
-            <button type="button" onclick="openOrderInvoicePdf('${o.id}')" class="py-2 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold">
-              📄 Invoice PDF
-            </button>
-            <button type="button" onclick="sendOrderWhatsAppBill('${o.id}')" class="py-2 rounded-lg bg-green-700 hover:bg-green-800 text-white text-xs font-bold">
-              💬 WhatsApp
-            </button>
-          </div>
-        </div>
-      `).join('');
-
-      box.innerHTML = html;
-    }
-
     function renderCart() {
       const box = document.getElementById('cartItemsContainer');
       const btn = document.getElementById('cartOrderNowBtn');
-      const footerBar = document.getElementById('cartFooterBar');
-      const locBar = document.getElementById('cartLocationBar');
-      const tabItemsBtn = document.getElementById('cartTabBtnItems');
-      const tabOrdersBtn = document.getElementById('cartTabBtnOrders');
-      const myOrdersCountEl = document.getElementById('myOrdersTabCount');
-      if (myOrdersCountEl) myOrdersCountEl.textContent = getCustomerOrders().length;
-
-      // Update Tab styles
-      if (tabItemsBtn && tabOrdersBtn) {
-        tabItemsBtn.className = `py-2 rounded-xl text-xs font-extrabold transition ${activeCartTab === 'cart' ? 'bg-green-700 text-white shadow-sm' : 'bg-slate-100 text-slate-700 hover:bg-slate-200'}`;
-        tabOrdersBtn.className = `py-2 rounded-xl text-xs font-extrabold transition ${activeCartTab === 'orders' ? 'bg-green-700 text-white shadow-sm' : 'bg-slate-100 text-slate-700 hover:bg-slate-200'}`;
-      }
-
-      if (activeCartTab === 'orders') {
-        document.getElementById('cartModalTitle').textContent = tx('My Orders', 'मेरे ऑर्डर');
-        if (footerBar) footerBar.classList.add('hidden');
-        if (locBar) locBar.classList.add('hidden');
-        renderMyOrdersInCart(box);
-        return;
-      }
-
-      if (footerBar) footerBar.classList.remove('hidden');
-      if (locBar) locBar.classList.remove('hidden');
-
       const items = liveItems(), sub = subTotal(), fee = items.length ? Number(siteSettings.deliveryFee || 0) : 0;
       document.getElementById('cartModalTitle').textContent = checkoutStep ? tx('Delivery Details', 'डिलीवरी की जानकारी') : `${tx('My Cart', 'मेरा कार्ट')} (${cart.reduce((s, c) => s + c.qty, 0)})`;
       document.getElementById('cartTotalAmount').textContent = `₹${sub + fee}`;
       btn.removeAttribute('data-i18n');
       btn.textContent = checkoutStep ? tx('Order on WhatsApp', 'WhatsApp पर ऑर्डर भेजें') : tx('PLACE ORDER', 'ऑर्डर करें');
       btn.classList.toggle('hidden', !items.length);
-
       if (!cart.length) {
         checkoutStep = false;
         box.innerHTML = `<div class="text-center py-12"><div class="text-5xl">🛒</div><p class="my-3 font-bold">${tx('Your cart is empty', 'आपका कार्ट खाली है')}</p><button type="button" onclick="closeModal('cartModal')" class="bg-green-700 text-white font-bold px-6 py-2.5 rounded-lg">${tx('Shop Now', 'खरीदारी करें')}</button></div>`;
         return;
       }
-
       const price = `<div class="bg-white rounded-xl border p-4 text-sm space-y-2"><div class="font-extrabold text-slate-500 text-xs">PRICE DETAILS</div>
         <div class="flex justify-between"><span>${tx('Items total', 'सामान का दाम')}</span><span>₹${sub}</span></div>
         <div class="flex justify-between"><span>${tx('Delivery fee', 'डिलीवरी चार्ज')}</span><span>₹${fee}</span></div>
         <div class="flex justify-between font-extrabold border-t pt-2"><span>${tx('Total Payable', 'कुल भुगतान')}</span><span>₹${sub + fee}</span></div></div>`;
-
       if (checkoutStep) {
         const u = currentUser || {};
         const field = 'w-full px-3 py-3 rounded-lg border border-slate-300 text-base bg-white';
@@ -1452,7 +1024,6 @@
           <p id="coError" class="text-red-600 text-sm font-bold"></p>${price}`;
         return;
       }
-
       box.innerHTML = cart.map((c) => {
         const p = byId(c.id);
         if (!p) return '';
@@ -1477,11 +1048,9 @@
       const id = 'TK' + String(Math.floor(100000 + Math.random() * 900000));
       orders.unshift({ id, createdAt: Date.now(), status: 'Pending', customer: currentUser, slot, items, total });
       const msg = `*New Order: ${id}*\nName: ${name}\nPhone: ${phone}\nAddress: ${address}\nSlot: ${slot}\n\n${items.map((i) => `• ${i.name} (${i.unit} x ${i.qty}) = ₹${i.price * i.qty}`).join('\n')}\nDelivery Fee: ₹${fee}\n*Total: ₹${total}*`;
-      window.open(`https://wa.me/${getActiveWhatsApp()}?text=${encodeURIComponent(msg)}`, '_blank', 'noopener');
-      cart = []; checkoutStep = false; saveState(); updateBadges(); renderProducts();
-      activeCartTab = 'orders';
-      renderCart();
-      showToast(tx('Order placed! Press Send in WhatsApp to confirm.', 'ऑर्डर पक्का करने के लिए WhatsApp में Send दबाएँ'));
+      window.open(`https://wa.me/${LOCKED_WHATSAPP}?text=${encodeURIComponent(msg)}`, '_blank', 'noopener');
+      cart = []; checkoutStep = false; saveState(); updateBadges(); renderProducts(); closeModal('cartModal');
+      showToast(tx('Now press Send in WhatsApp to confirm', 'ऑर्डर पक्का करने के लिए WhatsApp में Send दबाएँ'));
     }
 
     function openWishlistModal() { renderWishlist(); openModal('wishlistModal'); }
@@ -1562,8 +1131,7 @@
       currentUser = { name, phone: pendingPhone, address };
       currentLocation = address;
       saveState(); updateBadges(); closeModal('authModal');
-      if (pendingCheckoutAfterAuth) { pendingCheckoutAfterAuth = false; openCartModal('cart'); }
-      else { showToast(`Welcome, ${name}! View your orders in My Cart → My Orders.`); }
+      if (pendingCheckoutAfterAuth) { pendingCheckoutAfterAuth = false; openCartModal(); }
     }
 
     function logoutUser() { currentUser = null; saveState(); updateBadges(); closeModal('authModal'); }
@@ -1573,11 +1141,13 @@
       renderLocationList(LOCAL_LOCATIONS);
       openModal('locationModal');
     }
+
     function renderLocationList(list) {
       document.getElementById('locationSuggestions').innerHTML = list.map((loc) =>
         `<button type="button" onclick="pickLocationSuggestion('${loc.replace(/'/g, "\\'")}')" class="w-full text-left px-3 py-2 rounded-xl bg-slate-50 hover:bg-green-50 border border-slate-200 text-xs font-medium text-slate-700">📍 ${esc(loc)}</button>`
       ).join('');
     }
+
     function pickLocationSuggestion(loc) { currentLocation = loc; saveState(); updateBadges(); closeModal('locationModal'); showToast('Location updated!'); }
     function handleLocationInput() {
       const q = document.getElementById('locationSearchInput').value.trim().toLowerCase();
@@ -1587,210 +1157,79 @@
     function saveLocation() { const val = document.getElementById('locationSearchInput').value.trim(); if (!val) return; currentLocation = val; saveState(); updateBadges(); closeModal('locationModal'); showToast('Location saved!'); }
     function triggerApkDownload() { window.open(siteSettings.apkUrl || 'https://appdropper.in/transkon-fresh', '_blank', 'noopener,noreferrer'); showToast('Opening Android APK link...'); }
     function triggerSupportWhatsApp() {
-      window.open(`https://wa.me/${getActiveWhatsApp()}?text=${encodeURIComponent('Hello Transkon Fresh, I need support.')}`, '_blank', 'noopener,noreferrer');
-    }
-
-    // ---------------- ADMIN MODAL & CREDENTIALS ----------------
-    function showAdminLoginView() {
-      document.getElementById('adminLoginError').classList.add('hidden');
-      document.getElementById('adminLoginView').classList.remove('hidden');
-      document.getElementById('adminForgotView').classList.add('hidden');
-      document.getElementById('adminPanelView').classList.add('hidden');
-    }
-
-    function showAdminForgotView() {
-      document.getElementById('adminForgotError').classList.add('hidden');
-      ['forgotPinInput', 'forgotNewUserInput', 'forgotNewPassInput', 'forgotNewPinInput'].forEach((id) => {
-        const el = document.getElementById(id);
-        if (el) el.value = '';
-      });
-      const pinHint = document.getElementById('defaultPinHint');
-      if (pinHint) {
-        pinHint.style.display = adminCreds.recoveryPin === '1234' ? 'inline' : 'none';
-      }
-      document.getElementById('adminLoginView').classList.add('hidden');
-      document.getElementById('adminForgotView').classList.remove('hidden');
-      document.getElementById('adminPanelView').classList.add('hidden');
+      window.open(`https://wa.me/${LOCKED_WHATSAPP}?text=${encodeURIComponent('Hello Transkon Fresh, I need support.')}`, '_blank', 'noopener,noreferrer');
     }
 
     function openAdminModal(initialTab = 'products') {
       document.getElementById('adminLoginError').classList.add('hidden');
       if (adminLoggedIn) {
         document.getElementById('adminLoginView').classList.add('hidden');
-        document.getElementById('adminForgotView').classList.add('hidden');
         document.getElementById('adminPanelView').classList.remove('hidden');
         populateSettingsInputs();
         switchAdminTab(initialTab);
       } else {
-        showAdminLoginView();
+        document.getElementById('adminLoginView').classList.remove('hidden');
+        document.getElementById('adminPanelView').classList.add('hidden');
       }
       openModal('adminModal');
-    }
-
-    function adminLogin() {
-      const u = document.getElementById('adminUserInput').value.trim();
-      const p = document.getElementById('adminPassInput').value.trim();
-      if (u === adminCreds.username && p === adminCreds.password) {
-        adminLoggedIn = true;
-        document.getElementById('adminLoginView').classList.add('hidden');
-        document.getElementById('adminForgotView').classList.add('hidden');
-        document.getElementById('adminPanelView').classList.remove('hidden');
-        populateSettingsInputs();
-        switchAdminTab('products');
-      } else {
-        const err = document.getElementById('adminLoginError');
-        err.textContent = 'Invalid admin username or password!';
-        err.classList.remove('hidden');
-      }
-    }
-
-    function resetAdminCredentials() {
-      const enteredPin = document.getElementById('forgotPinInput').value.trim();
-      const newUser = document.getElementById('forgotNewUserInput').value.trim();
-      const newPass = document.getElementById('forgotNewPassInput').value.trim();
-      const newPin = document.getElementById('forgotNewPinInput').value.trim();
-      const err = document.getElementById('adminForgotError');
-
-      if (!enteredPin || enteredPin !== String(adminCreds.recoveryPin)) {
-        err.textContent = 'Incorrect Admin Recovery PIN!';
-        err.classList.remove('hidden');
-        return;
-      }
-      if (!newUser || newUser.length < 3) {
-        err.textContent = 'New username must be at least 3 characters.';
-        err.classList.remove('hidden');
-        return;
-      }
-      if (!newPass || newPass.length < 4) {
-        err.textContent = 'New password must be at least 4 characters.';
-        err.classList.remove('hidden');
-        return;
-      }
-
-      adminCreds.username = newUser;
-      adminCreds.password = newPass;
-      if (newPin) adminCreds.recoveryPin = newPin;
-      saveState();
-
-      document.getElementById('adminUserInput').value = newUser;
-      document.getElementById('adminPassInput').value = '';
-      showAdminLoginView();
-      showToast('Admin credentials reset! Please log in with your new details.');
-    }
-
-    function updateAdminCredentialsFromSettings() {
-      const newUser = document.getElementById('settingAdminUser').value.trim();
-      const newPass = document.getElementById('settingAdminPass').value.trim();
-      const newPin = document.getElementById('settingAdminPin').value.trim();
-      const msg = document.getElementById('adminCredSaveMsg');
-
-      if (!newUser || newUser.length < 3) {
-        showToast('Username must be at least 3 characters');
-        return;
-      }
-      adminCreds.username = newUser;
-      if (newPass) {
-        if (newPass.length < 4) {
-          showToast('New password must be at least 4 characters');
-          return;
-        }
-        adminCreds.password = newPass;
-      }
-      if (newPin) {
-        adminCreds.recoveryPin = newPin;
-      }
-      saveState();
-      document.getElementById('currentAdminUserBadge').textContent = adminCreds.username;
-      document.getElementById('settingAdminPass').value = '';
-      document.getElementById('settingAdminPin').value = '';
-      if (msg) {
-        msg.textContent = '✓ Login credentials updated successfully!';
-        msg.classList.remove('hidden');
-        setTimeout(() => msg.classList.add('hidden'), 3000);
-      }
-      showToast('Admin login credentials updated!');
-    }
-
-    function applyWhatsappLockUI() {
-      const input = document.getElementById('settingWhatsapp');
-      const btn = document.getElementById('toggleWhatsappLockBtn');
-      const lbl = document.getElementById('whatsappLockStatusLabel');
-      const locked = Boolean(siteSettings.whatsappLocked);
-      if (!input || !btn) return;
-      input.readOnly = locked;
-      input.disabled = locked;
-      if (locked) {
-        input.className = 'flex-1 min-w-0 px-3 py-2 rounded-lg border border-slate-200 bg-slate-100 text-slate-600 text-xs cursor-not-allowed transition';
-        btn.className = 'px-3.5 py-2 rounded-lg text-xs font-extrabold shrink-0 border border-amber-300 bg-amber-50 text-amber-900 hover:bg-amber-100 transition';
-        btn.textContent = '🔒 Locked';
-        if (lbl) { lbl.textContent = '(Locked)'; lbl.className = 'ml-1 text-[10px] font-extrabold text-amber-700'; }
-      } else {
-        input.className = 'flex-1 min-w-0 px-3 py-2 rounded-lg border border-emerald-500 bg-white text-slate-900 text-xs focus:outline-none focus:ring-2 focus:ring-emerald-300 transition';
-        btn.className = 'px-3.5 py-2 rounded-lg text-xs font-extrabold shrink-0 border border-emerald-300 bg-emerald-50 text-emerald-800 hover:bg-emerald-100 transition';
-        btn.textContent = '🔓 Unlocked';
-        if (lbl) { lbl.textContent = '(Unlocked — Editable)'; lbl.className = 'ml-1 text-[10px] font-extrabold text-emerald-700'; }
-      }
-    }
-
-    function toggleWhatsappLock() {
-      siteSettings.whatsappLocked = !siteSettings.whatsappLocked;
-      saveState();
-      applyWhatsappLockUI();
-      if (!siteSettings.whatsappLocked) {
-        document.getElementById('settingWhatsapp').focus();
-        showToast('WhatsApp number unlocked! Edit and click Save All Changes.');
-      } else {
-        showToast('WhatsApp number locked.');
-      }
     }
 
     function populateSettingsInputs() {
       document.getElementById('settingStoreName').value = siteSettings.storeName || 'Transkon Fresh';
       document.getElementById('settingTagline').value = siteSettings.tagline || '';
-      document.getElementById('settingWhatsapp').value = getActiveWhatsApp();
+      document.getElementById('settingWhatsapp').value = LOCKED_WHATSAPP;
       document.getElementById('settingDeliveryFee').value = siteSettings.deliveryFee ?? 25;
       document.getElementById('settingApkUrl').value = siteSettings.apkUrl || '';
       document.getElementById('settingThemeColor').value = siteSettings.themeColor || '#15803d';
-      document.getElementById('settingStoreAddress').value = siteSettings.address || '';
-      document.getElementById('settingAdminUser').value = adminCreds.username || 'admin';
-      document.getElementById('settingAdminPass').value = '';
-      document.getElementById('settingAdminPin').value = '';
-      document.getElementById('currentAdminUserBadge').textContent = adminCreds.username || 'admin';
-      const csEnabled = document.getElementById('cloudSyncEnabled');
-      if (csEnabled) {
-        csEnabled.checked = Boolean(cloudSyncConfig.enabled);
-        document.getElementById('cloudProjectId').value = cloudSyncConfig.projectId || '';
-        document.getElementById('cloudDocId').value = cloudSyncConfig.docId || 'storefront_main';
-        document.getElementById('cloudApiKey').value = cloudSyncConfig.apiKey || '';
-      }
-      updateBackupMetaUI();
-      updateCloudSyncStatusUI();
-      applyWhatsappLockUI();
     }
-    async function addAdminProduct() {
+
+    function adminLogin() {
+      if (document.getElementById('adminUserInput').value.trim() === 'admin' && document.getElementById('adminPassInput').value.trim() === null) {
+        adminLoggedIn = true;
+        document.getElementById('adminLoginView').classList.add('hidden');
+        document.getElementById('adminPanelView').classList.remove('hidden');
+        populateSettingsInputs();
+        switchAdminTab('products');
+      } else {
+        const err = document.getElementById('adminLoginError');
+        err.textContent = 'Invalid admin credentials!';
+        err.classList.remove('hidden');
+      }
+    }
+
+    function adminLogout() { adminLoggedIn = false; closeModal('adminModal'); }
+
+    function switchAdminTab(tab) {
+      document.getElementById('adminProductsTab').classList.toggle('hidden', tab !== 'products');
+      document.getElementById('adminOrdersTab').classList.toggle('hidden', tab !== 'orders');
+      document.getElementById('adminSettingsTab').classList.toggle('hidden', tab !== 'settings');
+      document.getElementById('tabProductsBtn').className = `px-3.5 py-1.5 rounded-lg text-xs font-bold ${tab === 'products' ? 'bg-green-700 text-white' : 'bg-slate-100 text-slate-700'}`;
+      document.getElementById('tabOrdersBtn').className = `px-3.5 py-1.5 rounded-lg text-xs font-bold ${tab === 'orders' ? 'bg-green-700 text-white' : 'bg-slate-100 text-slate-700'}`;
+      document.getElementById('tabSettingsBtn').className = `px-3.5 py-1.5 rounded-lg text-xs font-bold ${tab === 'settings' ? 'bg-green-700 text-white' : 'bg-slate-100 text-slate-700'}`;
+      if (tab === 'products') renderAdminProducts();
+      if (tab === 'orders') renderAdminOrders();
+    }
+
+    function addAdminProduct() {
       const name = document.getElementById('newProdName').value.trim();
       const cat = document.getElementById('newProdCat').value.trim() || 'Daily';
       const price = Number(document.getElementById('newProdPrice').value || 0);
       const unit = document.getElementById('newProdUnit').value.trim() || '1 kg';
       if (!name || price <= 0) { showToast('Enter name and valid price'); return; }
       const file = document.getElementById('newProdImg').files[0];
-      const imgUrl = file ? await compressImageFile(file, 480, 0.72) : '';
-      productsCatalog.unshift({ id: 'p_' + Date.now(), en: name, hi: name, cat, price, unit, emoji: '🥬', inStock: true, img: imgUrl });
-      saveState(); updateBadges(); renderProducts(); renderAdminProducts();
-      document.getElementById('newProdName').value = '';
-      document.getElementById('newProdPrice').value = '';
-      document.getElementById('newProdImg').value = '';
-      showToast('Product added!');
+      const pushProd = (imgUrl) => {
+        productsCatalog.unshift({ id: 'p_' + Date.now(), en: name, hi: name, cat, price, unit, emoji: '🥬', inStock: true, img: imgUrl || '' });
+        saveState(); updateBadges(); renderProducts(); renderAdminProducts();
+        document.getElementById('newProdName').value = '';
+        document.getElementById('newProdPrice').value = '';
+        showToast('Product added!');
+      };
+      if (file) { const reader = new FileReader(); reader.onload = () => pushProd(reader.result); reader.readAsDataURL(file); } else pushProd('');
     }
 
-    function clearAllOrders() {
-      if (!orders.length) return;
-      const typed = window.prompt('Type CLEAR to delete all orders permanently:');
-      if (typed !== 'CLEAR') { showToast('Cancelled — orders preserved.'); return; }
-      orders = []; saveState(); updateBadges(); renderAdminOrders(); showToast('All orders cleared.');
-    }
     function toggleProductStock(id) { const p = byId(id); if (!p) return; p.inStock = p.inStock === false ? true : false; saveState(); renderProducts(); renderAdminProducts(); }
     function removeAdminProduct(id) { productsCatalog = productsCatalog.filter((x) => x.id !== id); saveState(); updateBadges(); renderProducts(); renderAdminProducts(); }
+
     function renderAdminProducts() {
       const q = (document.getElementById('adminProdFilter').value || '').trim().toLowerCase();
       const list = productsCatalog.filter((p) => !q || p.en.toLowerCase().includes(q) || p.cat.toLowerCase().includes(q));
@@ -1822,6 +1261,7 @@
       saveState(); updateBadges(); renderAdminOrders();
       ['manualOrderName', 'manualOrderPhone', 'manualOrderAddr', 'manualOrderItem', 'manualOrderTotal'].forEach((k) => document.getElementById(k).value = '');
     }
+
     function clearAllOrders() { orders = []; saveState(); updateBadges(); renderAdminOrders(); }
     function toggleOrderItemAvailability(orderId, idx) {
       const order = orders.find((o) => o.id === orderId);
@@ -1919,7 +1359,7 @@
                 <div class="font-extrabold text-green-900 uppercase tracking-wide mb-1">Order Details</div>
                 <div class="text-slate-700">Status: <span class="font-bold text-green-800">${esc(o.status)}</span></div>
                 <div class="text-slate-700">Slot: ${esc(o.slot || 'Standard')}</div>
-                <div class="text-slate-700">Order WhatsApp: +${getActiveWhatsApp()}</div>
+                <div class="text-slate-700">Order WhatsApp: +${LOCKED_WHATSAPP}</div>
               </div>
             </div>
             <div class="overflow-x-auto">
@@ -1968,44 +1408,33 @@
     function sendOrderWhatsAppBill(orderId) {
       const o = orders.find((x) => x.id === orderId);
       if (!o) return;
-      const text = encodeURIComponent(`Order ${o.id} | Status: ${o.status} | Total: ₹${o.total}`);
-      window.open(`https://wa.me/${getActiveWhatsApp()}?text=${text}`, '_blank', 'noopener,noreferrer');
+      const text = encodeURIComponent(`Order ${o.id} Total: ₹${o.total}`);
+      window.open(`https://wa.me/${LOCKED_WHATSAPP}?text=${text}`, '_blank', 'noopener,noreferrer');
     }
 
     function saveSiteSettings() {
       siteSettings.storeName = document.getElementById('settingStoreName').value.trim() || 'Transkon Fresh';
       siteSettings.tagline = document.getElementById('settingTagline').value.trim();
+      siteSettings.whatsapp = LOCKED_WHATSAPP;
       siteSettings.deliveryFee = Number(document.getElementById('settingDeliveryFee').value || 0);
       siteSettings.apkUrl = document.getElementById('settingApkUrl').value.trim();
       siteSettings.themeColor = document.getElementById('settingThemeColor').value || '#15803d';
-      siteSettings.address = document.getElementById('settingStoreAddress').value.trim() || siteSettings.address;
-
-      if (!siteSettings.whatsappLocked) {
-        const waRaw = document.getElementById('settingWhatsapp').value.replace(/\D/g, '');
-        if (waRaw.length < 10) {
-          showToast('Enter a valid WhatsApp number (10+ digits with country code).');
-          return;
-        }
-        siteSettings.whatsapp = waRaw;
-        document.getElementById('settingWhatsapp').value = waRaw;
-      }
-
-      saveState();
-      updateBadges();
-      showToast(`Settings saved! Active WhatsApp: +${getActiveWhatsApp()}`);
+      saveState(); updateBadges(); showToast('Settings saved (WhatsApp locked to 9341378100)');
     }
 
     function resetCatalog60() { productsCatalog = build60Catalog(); saveState(); updateBadges(); renderProducts(); renderAdminProducts(); showToast('60-item catalog restored!'); }
-    function factoryResetSite() {
-      const typed = window.prompt('Type RESET to wipe all local data, orders, and admin settings:');
-      if (typed !== 'RESET') { showToast('Cancelled — all data preserved.'); return; }
-      Object.values(STORAGE_KEYS).forEach((k) => localStorage.removeItem(k));
-      location.reload();
-    }
+    function factoryResetSite() { Object.values(STORAGE_KEYS).forEach((k) => localStorage.removeItem(k)); location.reload(); }
+
+    window.addEventListener('resize', ensureMobileDockVisible);
+    window.addEventListener('scroll', handleScrollDockVisibility, { passive: true });
+    window.addEventListener('touchend', () => setTimeout(ensureMobileDockVisible, 160), { passive: true });
+    window.addEventListener('orientationchange', ensureMobileDockVisible);
     setInterval(ensureMobileDockVisible, 1200);
+
     initCartSheetSlide();
     ensureMobileDockVisible();
     applyLanguage();
+    toggleSearchPlaceholder();
     updateBadges();
   </script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>

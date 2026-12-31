@@ -113,3 +113,27 @@ if (!saveState.toString().includes('pushCloudSnapshot')) {
 }
 document.querySelector('[onclick="showAdminForgotView()"]')?.remove();
 if ($('settingAdminUser')) $('settingAdminUser').closest('.bg-white').hidden = true;
+
+// Customer "My Orders" tab with invoices
+const tabs = document.createElement('div');
+tabs.className = 'grid grid-cols-2 gap-2 px-4 py-2 bg-white border-b';
+tabs.innerHTML = '<button type="button" class="py-2 rounded-xl text-xs font-extrabold bg-slate-100">🛒 Cart</button><button type="button" class="py-2 rounded-xl text-xs font-extrabold bg-slate-100">📦 My Orders</button>';
+$('cartItemsContainer').before(tabs);
+const showTab = (mine) => {
+  [...tabs.children].forEach((b, i) => { b.style.outline = i === Number(mine) ? '2px solid #15803d' : ''; });
+  $('cartOrderNowBtn').parentElement.style.display = mine ? 'none' : '';
+  if (!mine) return renderCart();
+  $('cartModalTitle').textContent = 'My Orders';
+  $('cartItemsContainer').innerHTML = orders.map((o) =>
+    `<div class="bg-white border rounded-xl p-3 text-xs space-y-1"><div class="flex justify-between font-extrabold"><span>#${esc(o.id)}</span><span>₹${Number(o.total)}</span></div><div>${new Date(o.createdAt).toLocaleString()} • Order placed</div><div>${o.items.map((i) => `${esc(i.name)} × ${Number(i.qty)}`).join(', ')}</div><button type="button" onclick="openOrderInvoicePdf('${esc(o.id)}')" class="w-full py-2 rounded-lg bg-green-700 text-white font-bold">📄 Invoice PDF</button></div>`
+  ).join('') || '<div class="text-center text-slate-500 text-xs py-8">No orders yet</div>';
+};
+tabs.children[0].onclick = () => { checkoutStep = false; showTab(false); };
+tabs.children[1].onclick = () => { checkoutStep = false; showTab(true); };
+openCartModal = (tab) => { checkoutStep = false; showTab(tab === 'orders'); openModal('cartModal'); };
+const placeAndShow = handlePlaceOrderClick;
+handlePlaceOrderClick = () => {
+  const before = orders.length;
+  placeAndShow();
+  if (orders.length > before) showTab(true);
+};

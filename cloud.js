@@ -234,7 +234,7 @@ const showProfile = () => {
     <label class="inline-block cursor-pointer">${u.photo ? `<img src="${esc(u.photo)}" alt="" class="w-24 h-24 rounded-full object-cover mx-auto">` : `<div class="w-24 h-24 rounded-full bg-green-100 text-green-800 text-4xl font-extrabold flex items-center justify-center mx-auto">${esc((u.name || '?')[0])}</div>`}
     <span class="text-xs text-green-700 font-bold">📷 Change photo</span><input type="file" accept="image/*" class="hidden"></label>
     <div class="font-extrabold text-lg">${esc(u.name)}</div><div class="text-xs">${esc(u.email)} ${esc(u.phone)}</div><div class="text-xs text-slate-500">${esc(u.address)}</div></div>
-    ${row('orders', '📦 My Orders')}${row('wish', '♥ Wishlist')}${row('edit', '👤 Edit profile')}${row('loc', '📍 Delivery location')}${row('lang', 'अ Change language')}${row('help', '💬 Help on WhatsApp')}
+    ${row('orders', '📦 My Orders')}${row('wish', '♥ Wishlist')}${row('edit', '👤 Edit profile')}${row('loc', '📍 Delivery location')}${row('lang', '🌐 Change language')}${row('help', '💬 Help on WhatsApp')}
     <button type="button" data-p="out" class="w-full py-2.5 rounded-xl border text-rose-700 font-bold text-sm">Log Out</button>`;
   view.querySelector('input[type=file]').onchange = (e) => {
     const file = e.target.files[0];
@@ -445,7 +445,7 @@ const home = () => {
   page('', `<div class="text-center">${u.photo ? `<img src="${esc(u.photo)}" alt="" class="w-20 h-20 rounded-full object-cover mx-auto">` : '<div class="text-5xl">👤</div>'}<div class="font-extrabold">${esc(u.name)}</div><div class="text-xs">${esc(u.email)}</div></div>
     ${item('personal', '👤 Personal Details / Edit Profile')}${item('addresses', '📍 Address Details / Manage')}
     <div class="font-extrabold pt-2">Shopping</div>${item('orders', '📦 My Orders')}${item('again', '🔁 Buy Again')}${item('wish', '♥ Wishlist / Saved Products')}${item('cart', '🛒 My Cart')}${item('recent', '🕘 Recently Viewed')}${item('rate', '⭐ My Ratings')}
-    <div class="font-extrabold pt-2">Account Settings</div>${item('security', '🔐 Login & Security')}${item('notify', '🔔 Order alerts: ' + (u.alerts === false ? 'Off' : 'On'))}${item('lang', 'अ Language')}${item('help', '💬 Customer Support')}${item('delete', '🗑 Delete Account')}${item('out', '🚪 Logout')}`, false);
+    <div class="font-extrabold pt-2">Account Settings</div>${item('security', '🔐 Login & Security')}${item('notify', '🔔 Order alerts: ' + (u.alerts === false ? 'Off' : 'On'))}${item('lang', '🌐 Language')}${item('help', '💬 Customer Support')}${item('delete', '🗑 Delete Account')}${item('out', '🚪 Logout')}`, false);
 };
 const bought = () => [...new Set(orders.flatMap((o) => o.items.map((i) => i.id)))].map(byId).filter(Boolean);
 const products = (title, list, extra) => page(title, list.map((p) => `<div class="border rounded-xl p-2 text-sm flex justify-between items-center gap-2"><span>${esc(p.emoji)} ${esc(p.en)} ₹${Number(p.price)}</span>${extra(p)}</div>`).join('') || '<div class="text-xs">Abhi kuch nahi hai</div>');
@@ -612,3 +612,120 @@ updateBadges = () => {
   if (accountIcon) accountIcon.innerHTML = currentUser?.photo ? `<img src="${esc(currentUser.photo)}" alt="" style="width:24px;height:24px;border-radius:50%;object-fit:cover">` : defaultIcon;
 };
 updateBadges();
+
+// ===== GPS: two map services, then the coordinates themselves =====
+gps.onclick = () => {
+  if (!navigator.geolocation) return showToast('Location type karein');
+  showToast('Location dhoondh rahe hain...');
+  navigator.geolocation.getCurrentPosition(async ({ coords }) => {
+    const { latitude: lat, longitude: lon } = coords;
+    let name = '';
+    try { name = (await (await fetch(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${lat}&lon=${lon}&accept-language=${lang}`)).json()).display_name || ''; } catch (_) {}
+    if (!name) { try { const [f] = await geo(`reverse?lat=${lat}&lon=${lon}&radius=20`); if (f) name = placeName(f.properties); } catch (_) {} }
+    pickPlace(name || `GPS ${lat.toFixed(5)}, ${lon.toFixed(5)}`);
+  }, () => showToast('Location permission nahi mili, type karein'), { enableHighAccuracy: true, timeout: 20000, maximumAge: 0 });
+};
+
+// ===== One language at a time: "shown in code | English (if different) | Hindi" =====
+const WORDS = `Apni profile poori karein|Complete your profile|अपनी प्रोफ़ाइल पूरी करें
+zaroori hai|required|ज़रूरी है
+First Name||पहला नाम
+Last Name||अंतिम नाम
+Mobile Number||मोबाइल नंबर
+Email Address||ईमेल पता
+Date of Birth||जन्म तिथि
+Gender||लिंग
+Male||पुरुष
+Female||महिला
+Other||अन्य
+Address Details||पते की जानकारी
+Full Name||पूरा नाम
+PIN Code||पिन कोड
+House / Flat / Building Number||मकान / फ़्लैट / बिल्डिंग नंबर
+Area / Street / Locality||इलाका / गली / मोहल्ला
+Landmark||पहचान चिन्ह
+Village / City||गाँव / शहर
+District||ज़िला
+State||राज्य
+Country||देश
+Address Type||पते का प्रकार
+Home||घर
+Work||दफ़्तर
+Default Address||मुख्य पता
+Default||मुख्य
+Save & Continue||सेव करें और आगे बढ़ें
+Save||सेव करें
+Back||वापस
+Personal Details / Edit Profile||निजी जानकारी / प्रोफ़ाइल बदलें
+Personal Details||निजी जानकारी
+Profile Picture||प्रोफ़ाइल फ़ोटो
+Address Details / Manage||पते देखें / बदलें
+Addresses||पते
+Address||पता
+Add address||नया पता जोड़ें
+Edit||बदलें
+Make default||मुख्य बनाएँ
+Delete||हटाएँ
+Shopping||ख़रीदारी
+My Orders||मेरे ऑर्डर
+Buy Again||दोबारा ख़रीदें
+Wishlist / Saved Products||विशलिस्ट / सेव सामान
+My Cart||मेरा कार्ट
+Cart||कार्ट
+Recently Viewed||हाल में देखा
+My Ratings (sirf aapko dikhti hain)|My Ratings (only you can see them)|मेरी रेटिंग (सिर्फ़ आपको दिखती है)
+My Ratings||मेरी रेटिंग
+Abhi kuch nahi hai|Nothing here yet|अभी कुछ नहीं है
+Add||जोड़ें
+Out of stock||स्टॉक ख़त्म
+Account Settings||अकाउंट सेटिंग
+Login & Security||लॉगिन और सुरक्षा
+Order alerts: On||ऑर्डर सूचना: चालू
+Order alerts: Off||ऑर्डर सूचना: बंद
+Language||भाषा
+Customer Support||ग्राहक सहायता
+Delete Account||अकाउंट हटाएँ
+Logout||लॉग आउट
+Use my current location||मेरी मौजूदा लोकेशन लें
+Location dhoondh rahe hain...|Finding your location...|लोकेशन ढूँढ रहे हैं...
+Location type karein|Please type your location|कृपया लोकेशन लिखें
+Location permission nahi mili, type karein|Location permission denied. Please type it|लोकेशन की अनुमति नहीं मिली, कृपया लिखें
+All Categories||सभी श्रेणियाँ
+Invoice PDF||बिल PDF
+No orders yet||अभी कोई ऑर्डर नहीं
+Pending||लंबित
+Approved||स्वीकृत
+Delivered||पहुँचा दिया
+Unavailable||उपलब्ध नहीं
+Naam bharein|Enter your name|अपना नाम भरें
+Sahi mobile number bharein|Enter a correct mobile number|सही मोबाइल नंबर भरें
+Sahi email bharein|Enter a correct email|सही ईमेल भरें
+Address ke * wale khane bharein|Fill the address fields marked *|* वाले पते के खाने भरें
+6 ank ka PIN bharein|Enter a 6-digit PIN|6 अंकों का पिन भरें
+Ek address zaroori hai|At least one address is required|कम से कम एक पता ज़रूरी है
+Photo save ho gayi|Photo saved|फ़ोटो सेव हो गई
+Account delete ho gaya|Account deleted|अकाउंट हटा दिया गया
+Account aur profile hamesha ke liye delete karein? Dukaan ke order records rahenge.|Delete your account and profile for ever? The shop keeps order records.|अकाउंट और प्रोफ़ाइल हमेशा के लिए हटाएँ? दुकान के ऑर्डर रिकॉर्ड रहेंगे।`.split('\n').map((l) => { const [src, en, hi] = l.split('|'); return [src, en || src, hi]; });
+const lookup = new Map(WORDS.flatMap((w) => w.map((v) => [v, w])));
+const tr = (text) => {
+  const whole = lookup.get(text.trim());
+  const [, pre, core, post] = whole ? [0, '', text.trim(), ''] : text.trim().match(/^([^A-Za-z0-9\u0900-\u097F]*)(.*?)([\s*›]*)$/s) || [0, '', '', ''];
+  const w = whole || lookup.get(core);
+  return w ? text.replace(text.trim(), () => pre + w[lang === 'hi' ? 2 : 1] + post) : text;
+};
+const translate = (root) => {
+  const walk = document.createTreeWalker(root, 4);
+  for (let n = root.nodeType === 3 ? root : walk.nextNode(); n; n = walk.nextNode()) {
+    if (n.parentElement?.closest('script,style,textarea')) continue;
+    if (n.parentElement?.tagName === 'OPTION' && !n.parentElement.hasAttribute('value')) n.parentElement.value = n.nodeValue;
+    const next = tr(n.nodeValue);
+    if (next !== n.nodeValue) n.nodeValue = next;
+  }
+};
+const watcher = new MutationObserver((list) => list.forEach((m) => m.addedNodes.forEach(translate)));
+watcher.observe(document.body, { childList: true, subtree: true });
+const langOld = toggleLang;
+toggleLang = () => { langOld(); translate(document.body); };
+const ask = window.confirm.bind(window);
+window.confirm = (m) => ask(tr(m));
+translate(document.body);

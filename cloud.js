@@ -71,6 +71,7 @@ handlePlaceOrderClick = () => {
   if (orders.length <= before) return;
   const ref = db.collection('orders').doc(); // random id, kept so this phone can read its status
   orders[0].ref = ref.id;
+  orders[0].uid = auth.currentUser?.uid || '';
   saveState(true);
   ref.set(orders[0]).then(() => watchOrders()).catch(fail);
 };
@@ -185,9 +186,10 @@ function watchOrders() {
       if (!mine || !d.exists) return;
       const { status, items, total } = d.data();
       if (JSON.stringify([mine.status, mine.items, mine.total]) === JSON.stringify([status, items, total])) return;
+      const changed = mine.status !== status;
       Object.assign(mine, { status, items, total });
       saveState(true);
-      showToast(`Order ${mine.id}: ${mine.status}`);
+      if (changed) showToast(`Order ${mine.id}: ${mine.status}`);
       if ($('cartModalTitle').textContent === 'My Orders') showTab(true);
     }, () => watched.delete(o.ref));
   });
@@ -729,3 +731,102 @@ toggleLang = () => { langOld(); translate(document.body); };
 const ask = window.confirm.bind(window);
 window.confirm = (m) => ask(tr(m));
 translate(document.body);
+
+// ===== Login is required to order =====
+const orderOpen = handlePlaceOrderClick;
+const googleUser = () => auth.currentUser?.providerData?.some((p) => p.providerId === 'google.com');
+handlePlaceOrderClick = () => {
+  if (!googleUser() || !complete()) {
+    closeModal('cartModal'); openAuthModal();
+    return showToast(lang === 'hi' ? 'ऑर्डर के लिए पहले लॉगिन करें और प्रोफ़ाइल भरें' : 'Please log in and complete your profile to order');
+  }
+  const started = checkoutStep, before = orders.length;
+  orderOpen();
+  if (!started && checkoutStep) track('checkout_start');
+  if (orders.length > before) { track('order'); track('whatsapp'); }
+};
+auth.onAuthStateChanged((u) => { if (u) watchOrders(); });
+
+// ===== Activity events =====
+const GA_ID = ''; // Google Analytics 4 Measurement ID (G-XXXXXXX)
+if (GA_ID) {
+  document.head.appendChild(Object.assign(document.createElement('script'), { async: true, src: 'https://www.googletagmanager.com/gtag/js?id=' + GA_ID }));
+  window.dataLayer = []; window.gtag = function () { window.dataLayer.push(arguments); };
+  gtag('js', new Date()); gtag('config', GA_ID);
+}
+const ua = navigator.userAgent;
+const device = /Mobi|Android/i.test(ua) ? 'Mobile' : 'Desktop';
+const browser = /Edg\//.test(ua) ? 'Edge' : /SamsungBrowser/.test(ua) ? 'Samsung' : /Firefox/.test(ua) ? 'Firefox' : /Chrome/.test(ua) ? 'Chrome' : /Safari/.test(ua) ? 'Safari' : 'Other';
+const vid = localStorage.getItem('tf_vid') || Math.random().toString(36).slice(2, 12);
+localStorage.setItem('tf_vid', vid);
+function track(type, pid = '', uid = auth.currentUser?.uid || '') {
+  if (adminLoggedIn) return;
+  const a = currentUser?.addresses?.find((x) => x.def) || {};
+  try { db.collection('events').add({ type, pid: String(pid), uid, vid, t: Date.now(), device, browser, city: a.city || '', state: a.state || '' }).catch(() => {}); } catch (_) {}
+  if (window.gtag) gtag('event', type, { item_id: pid });
+}
+if (!sessionStorage.getItem('tf_visit')) { sessionStorage.setItem('tf_visit', '1'); track('visit'); }
+const addOld = addToCart; addToCart = (id, q) => { addOld(id, q); track('cart_add', id); };
+const qtyOld = updateCartQty; updateCartQty = (id, d) => { qtyOld(id, d); track(d > 0 ? 'cart_add' : 'cart_remove', id); };
+const removeOld = removeFromCart; removeFromCart = (id) => { removeOld(id); track('cart_remove', id); };
+const supportOld = triggerSupportWhatsApp; triggerSupportWhatsApp = () => { supportOld(); track('whatsapp', 'support'); };
+$('productGrid').addEventListener('click', (e) => {
+  const id = e.target.closest('#productGrid > div')?.innerHTML.match(/toggleWishlist\('([\w-]+)'\)/)?.[1];
+  if (id && !e.target.closest('button')) track('view', id);
+}, true);
+const googleOld = signInWithGoogleDemo;
+signInWithGoogleDemo = async () => { await googleOld(); if (googleUser()) track('login', 'google'); };
+const outOld = logoutUser;
+logoutUser = () => { if (googleUser()) track('logout', 'google'); outOld(); };
+
+// ===== Admin analytics tab =====
+const tabBtn = document.createElement('button');
+tabBtn.type = 'button'; tabBtn.textContent = '📊 Analytics';
+tabBtn.className = 'px-3.5 py-1.5 rounded-lg text-xs font-bold bg-slate-100';
+$('tabSettingsBtn').after(tabBtn);
+const board = document.createElement('div');
+board.className = 'hidden flex-1 overflow-y-auto p-4 space-y-3 text-xs';
+$('adminPanelView').appendChild(board);
+const switchOld = switchAdminTab;
+switchAdminTab = (t) => { board.classList.add('hidden'); switchOld(t); };
+let report = [];
+const box = (title, rows) => `<div class="bg-white border rounded-xl p-3"><div class="font-extrabold mb-1">${title}</div>${rows.map(([k, v]) => `<div class="flex justify-between gap-2 border-b py-1"><span>${esc(k)}</span><b>${esc(v)}</b></div>`).join('') || 'No data'}</div>`;
+const top = (list, key) => Object.entries(list.reduce((m, x) => { const k = key(x) || 'Unknown'; m[k] = (m[k] || 0) + 1; return m; }, {})).sort((a, b) => b[1] - a[1]).slice(0, 10);
+const showBoard = async (days = 1) => {
+  ['adminProductsTab', 'adminOrdersTab', 'adminSettingsTab'].forEach((i) => $(i).classList.add('hidden'));
+  board.classList.remove('hidden'); board.innerHTML = 'Loading...';
+  try {
+    const since = new Date().setHours(0, 0, 0, 0) - (days - 1) * 864e5;
+    const ev = (await db.collection('events').where('t', '>=', since).orderBy('t', 'desc').limit(3000).get()).docs.map((d) => d.data());
+    const users = (await db.collection('users').limit(500).get()).docs.map((d) => ({ id: d.id, ...d.data().profile }));
+    const who = (id) => users.find((u) => u.id === id)?.name || 'Guest';
+    const of = (t) => ev.filter((e) => e.type === t), name = (e) => byId(e.pid)?.en || e.pid;
+    const list = adminOrders.filter((o) => o.createdAt >= since), sold = list.filter((o) => o.status !== 'Unavailable');
+    const revenue = sold.reduce((s, o) => s + Number(o.total || 0), 0);
+    const when = (t) => new Date(Number(t)).toLocaleString();
+    report = [['Date', 'Type', 'Customer', 'Detail', 'City', 'State', 'Device', 'Browser'],
+      ...ev.map((e) => [when(e.t), e.type, who(e.uid), name(e), e.city, e.state, e.device, e.browser]),
+      ...list.map((o) => [when(o.createdAt), 'order_record', o.customer?.name, `${o.id} Rs${o.total} ${o.status}`])];
+    board.innerHTML = `<div class="flex gap-2">${[[1, 'Daily'], [7, 'Weekly'], [30, 'Monthly']].map(([d, l]) => `<button type="button" data-days="${d}" class="px-3 py-1.5 rounded-lg font-bold ${d === days ? 'bg-green-700 text-white' : 'bg-white border'}">${l}</button>`).join('')}<button type="button" data-csv class="ml-auto px-3 py-1.5 rounded-lg bg-slate-900 text-white font-bold">⬇ CSV</button></div>` +
+      box('Visitors', [['Unique devices', new Set(ev.map((e) => e.vid)).size], ['Visits', of('visit').length], ['WhatsApp intents', of('whatsapp').length]]) +
+      box('Sales', [['Orders', list.length], ['Order value (not yet paid-checked)', '₹' + revenue], ['Average order', '₹' + (sold.length ? Math.round(revenue / sold.length) : 0)]]) +
+      box('Order status', top(list, (o) => o.status)) +
+      box('Checkout', [['Started', of('checkout_start').length], ['Completed', of('order').length]]) +
+      box('Cart', [['Added', of('cart_add').length], ['Removed', of('cart_remove').length]]) +
+      box('Most viewed', top(of('view'), name)) + box('Most added to cart', top(of('cart_add'), name)) +
+      box('Login history', ev.filter((e) => e.type === 'login' || e.type === 'logout').slice(0, 30).map((e) => [`${who(e.uid)} • ${e.type} (${e.pid})`, when(e.t)])) +
+      box(`Customers (${users.length})`, users.map((u) => [u.name || u.email, u.phone || u.email])) +
+      box('City', top(ev, (e) => e.city)) + box('State', top(ev, (e) => e.state)) + box('Device', top(ev, (e) => e.device)) + box('Browser', top(ev, (e) => e.browser));
+    board.dataset.days = days;
+  } catch (e) { board.innerHTML = 'Analytics load nahi hua: ' + esc(e.code || e.message); }
+};
+tabBtn.onclick = () => showBoard();
+board.onclick = (e) => {
+  const d = e.target.closest('[data-days]');
+  if (d) return showBoard(Number(d.dataset.days));
+  if (!e.target.closest('[data-csv]')) return;
+  const cell = (v) => `"${String(v ?? '').replace(/^[=+\-@]/, "'$&").replace(/"/g, '""')}"`;
+  const link = document.createElement('a');
+  link.href = URL.createObjectURL(new Blob(['\ufeff' + report.map((r) => r.map(cell).join(',')).join('\n')], { type: 'text/csv' }));
+  link.download = 'transkon-report.csv'; link.click();
+};

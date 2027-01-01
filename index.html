@@ -563,7 +563,7 @@
             </div>
             <div>
               <label class="block text-xs font-bold text-slate-700 mb-1">WhatsApp Number (Locked)</label>
-              <input id="settingWhatsapp" type="text" value="919341378100" readonly disabled class="w-full px-3 py-2 rounded-lg border border-slate-200 bg-slate-100 text-slate-600 text-xs cursor-not-allowed" />
+              <input id="settingWhatsapp" type="text"  class="w-full px-3 py-2 rounded-lg border border-slate-200 bg-slate-100 text-slate-600 text-xs cursor-not-allowed" />
             </div>
             <div>
               <label class="block text-xs font-bold text-slate-700 mb-1">Delivery Fee (₹)</label>
@@ -615,6 +615,7 @@
     };
 
     const LOCKED_WHATSAPP = '919341378100';
+    function waNumber() { return String(siteSettings.whatsapp || LOCKED_WHATSAPP).replace(/\D/g, ''); }
     const SITE_MOTTO = 'Fresh Choices for a Healthy Lifestyle!';
 
     const BASE_ITEMS = [
@@ -714,7 +715,7 @@
       themeColor: '#15803d',
       address: 'Ramesh Chowk, Deo, Aurangabad, Bihar — 824202'
     }, safeParse(STORAGE_KEYS.SETTINGS, {}));
-    siteSettings.whatsapp = LOCKED_WHATSAPP;
+    
 
     let pendingPhone = '';
     let generatedOtp = '';
@@ -731,7 +732,7 @@
     const stepper = (id, q) => `<div class="flex items-center justify-between border border-green-600 rounded-lg overflow-hidden"><button type="button" aria-label="minus" onclick="updateCartQty('${id}',-1)" class="w-9 h-9 bg-green-50 text-green-800 text-lg font-extrabold">−</button><span class="px-3 text-sm font-extrabold">${q}</span><button type="button" aria-label="plus" onclick="updateCartQty('${id}',1)" class="w-9 h-9 bg-green-700 text-white text-lg font-extrabold">+</button></div>`;
 
     function saveState() {
-      siteSettings.whatsapp = LOCKED_WHATSAPP;
+      
       try {
         localStorage.setItem(STORAGE_KEYS.PRODUCTS, JSON.stringify(productsCatalog));
         localStorage.setItem(STORAGE_KEYS.CART, JSON.stringify(cart));
@@ -1062,7 +1063,7 @@
       const id = 'TK' + String(Math.floor(100000 + Math.random() * 900000));
       orders.unshift({ id, createdAt: Date.now(), status: 'Pending', customer: currentUser, slot, items, total });
       const msg = `*New Order: ${id}*\nName: ${name}\nPhone: ${phone}\nAddress: ${address}\nSlot: ${slot}\n\n${items.map((i) => `• ${i.name} (${i.unit} x ${i.qty}) = ₹${i.price * i.qty}`).join('\n')}\nDelivery Fee: ₹${fee}\n*Total: ₹${total}*`;
-      window.open(`https://wa.me/${LOCKED_WHATSAPP}?text=${encodeURIComponent(msg)}`, '_blank', 'noopener');
+      window.open(`https://wa.me/${waNumber()}?text=${encodeURIComponent(msg)}`, '_blank', 'noopener');
       cart = []; checkoutStep = false; saveState(); updateBadges(); renderProducts(); closeModal('cartModal');
       showToast(tx('Now press Send in WhatsApp to confirm', 'ऑर्डर पक्का करने के लिए WhatsApp में Send दबाएँ'));
     }
@@ -1171,7 +1172,7 @@
     function saveLocation() { const val = document.getElementById('locationSearchInput').value.trim(); if (!val) return; currentLocation = val; saveState(); updateBadges(); closeModal('locationModal'); showToast('Location saved!'); }
     function triggerApkDownload() { window.open(siteSettings.apkUrl || 'https://appdropper.in/transkon-fresh', '_blank', 'noopener,noreferrer'); showToast('Opening Android APK link...'); }
     function triggerSupportWhatsApp() {
-      window.open(`https://wa.me/${LOCKED_WHATSAPP}?text=${encodeURIComponent('Hello Transkon Fresh, I need support.')}`, '_blank', 'noopener,noreferrer');
+      window.open(`https://wa.me/${waNumber()}?text=${encodeURIComponent('Hello Transkon Fresh, I need support.')}`, '_blank', 'noopener,noreferrer');
     }
 
     function openAdminModal(initialTab = 'products') {
@@ -1191,7 +1192,7 @@
     function populateSettingsInputs() {
       document.getElementById('settingStoreName').value = siteSettings.storeName || 'Transkon Fresh';
       document.getElementById('settingTagline').value = siteSettings.tagline || '';
-      document.getElementById('settingWhatsapp').value = LOCKED_WHATSAPP;
+      document.getElementById('settingWhatsapp').value = waNumber();
       document.getElementById('settingDeliveryFee').value = siteSettings.deliveryFee ?? 25;
       document.getElementById('settingApkUrl').value = siteSettings.apkUrl || '';
       document.getElementById('settingThemeColor').value = siteSettings.themeColor || '#15803d';
@@ -1373,7 +1374,7 @@
                 <div class="font-extrabold text-green-900 uppercase tracking-wide mb-1">Order Details</div>
                 <div class="text-slate-700">Status: <span class="font-bold text-green-800">${esc(o.status)}</span></div>
                 <div class="text-slate-700">Slot: ${esc(o.slot || 'Standard')}</div>
-                <div class="text-slate-700">Order WhatsApp: +${LOCKED_WHATSAPP}</div>
+                <div class="text-slate-700">Order WhatsApp: +${waNumber()}</div>
               </div>
             </div>
             <div class="overflow-x-auto">
@@ -1423,17 +1424,17 @@
       const o = orders.find((x) => x.id === orderId);
       if (!o) return;
       const text = encodeURIComponent(`Order ${o.id} Total: ₹${o.total}`);
-      window.open(`https://wa.me/${LOCKED_WHATSAPP}?text=${text}`, '_blank', 'noopener,noreferrer');
+      window.open(`https://wa.me/${waNumber()}?text=${text}`, '_blank', 'noopener,noreferrer');
     }
 
     function saveSiteSettings() {
       siteSettings.storeName = document.getElementById('settingStoreName').value.trim() || 'Transkon Fresh';
       siteSettings.tagline = document.getElementById('settingTagline').value.trim();
-      siteSettings.whatsapp = LOCKED_WHATSAPP;
+      
       siteSettings.deliveryFee = Number(document.getElementById('settingDeliveryFee').value || 0);
       siteSettings.apkUrl = document.getElementById('settingApkUrl').value.trim();
       siteSettings.themeColor = document.getElementById('settingThemeColor').value || '#15803d';
-      saveState(); updateBadges(); showToast('Settings saved (WhatsApp locked to 9341378100)');
+      saveState(); updateBadges(); showToast('Settings saved. WhatsApp: ' + waNumber());
     }
 
     function resetCatalog60() { productsCatalog = build60Catalog(); saveState(); updateBadges(); renderProducts(); renderAdminProducts(); showToast('60-item catalog restored!'); }

@@ -1,6 +1,23 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
+  <script>
+    window.tfErrors = [];
+    addEventListener('error', function (e) {
+      var t = e.target;
+      tfErrors.push(t && t.src ? 'Load failed: ' + t.src.split('/').pop() : e.message + ' @' + String(e.filename || '').split('/').pop() + ':' + e.lineno);
+    }, true);
+    addEventListener('load', function () {
+      setTimeout(function () {
+        try { if (typeof setOrderLock === 'function') return; } catch (_) {}
+        var box = document.createElement('button');
+        box.style.cssText = 'position:fixed;left:8px;right:8px;top:8px;z-index:2147483647;background:#b91c1c;color:#fff;border-radius:10px;padding:12px;font:13px sans-serif;text-align:left';
+        box.textContent = 'Website poori load nahi hui. Dobara load karne ke liye yahan dabayein. ' + (tfErrors.slice(0, 4).join(' | ') || 'cloud.js did not run');
+        box.onclick = function () { location.replace(location.pathname + '?r=' + Date.now()); };
+        document.body.appendChild(box);
+      }, 3000);
+    });
+  </script>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>Transkon Fresh — Farm-Fresh Vegetables &amp; More</title>

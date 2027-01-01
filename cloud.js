@@ -394,3 +394,221 @@ saveUserProfile = () => {
 document.head.insertAdjacentHTML('beforeend', `<style>@keyframes tfPlaceholderSlide {
   0% { transform: translateY(100%); opacity: 0; } 3%, 14% { transform: translateY(0); opacity: 1; }
   16.6%, 100% { transform: translateY(-100%); opacity: 0; } }</style>`);
+
+// ===== Categories page =====
+const cats = document.createElement('div');
+cats.id = 'catModal'; cats.className = 'tf-modal-layer fixed inset-0 bg-white hidden flex-col overflow-y-auto p-4';
+document.body.appendChild(cats);
+const openCategories = () => {
+  cats.innerHTML = '<div class="flex justify-between mb-3 font-extrabold text-lg"><span>All Categories</span><button type="button" data-x>✕</button></div><div class="grid grid-cols-3 gap-3">' +
+    ['All', ...new Set(productsCatalog.map((p) => p.cat))].map((c) => `<button type="button" data-c="${esc(c)}" class="border rounded-xl p-3 text-xs font-bold"><div class="text-3xl">${esc(productsCatalog.find((p) => c === 'All' || p.cat === c)?.emoji || '🛒')}</div>${esc(c)}</button>`).join('') + '</div>';
+  openModal('catModal');
+};
+cats.onclick = (e) => {
+  const c = e.target.closest('[data-c]');
+  if (!c && !e.target.closest('[data-x]')) return;
+  closeModal('catModal');
+  if (c) { selectedCategory = c.dataset.c; renderCategories(); renderProducts(); $('categoryChips').scrollIntoView(); }
+};
+document.querySelectorAll('[onclick="focusSearch()"]').forEach((b) => { if (/Categor|श्रेणि/.test(b.textContent)) { b.removeAttribute('onclick'); b.onclick = openCategories; } });
+
+// ===== Full profile and dashboard =====
+const PERSONAL = [['first', 'First Name*'], ['last', 'Last Name*'], ['phone', 'Mobile Number*', 'tel'], ['email', 'Email Address*', 'email'], ['dob', 'Date of Birth', 'date'], ['gender', 'Gender', ['', 'Male', 'Female', 'Other']]];
+const ADDRESS = [['name', 'Full Name*'], ['phone', 'Mobile Number*', 'tel'], ['pin', 'PIN Code*', 'tel'], ['house', 'House / Flat / Building Number*'], ['area', 'Area / Street / Locality*'], ['landmark', 'Landmark'], ['city', 'Village / City*'], ['district', 'District*'], ['state', 'State*'], ['country', 'Country*'], ['type', 'Address Type', ['Home', 'Work']]];
+const inputs = (list, pre, data) => list.map(([k, label, type]) => `<label class="block text-xs font-bold">${label}${Array.isArray(type)
+  ? `<select id="${pre}${k}" class="w-full border rounded-lg px-3 py-2 text-sm font-normal">${type.map((o) => `<option ${data[k] === o ? 'selected' : ''}>${o}</option>`).join('')}</select>`
+  : `<input id="${pre}${k}" type="${type || 'text'}" value="${esc(data[k])}" class="w-full border rounded-lg px-3 py-2 text-sm font-normal">`}</label>`).join('');
+const read = (list, pre) => Object.fromEntries(list.map(([k]) => [k, $(pre + k).value.trim()]));
+const badPersonal = (d) => (!d.first || !d.last ? 'Naam bharein' : !/^[6-9]\d{9}$/.test(d.phone) ? 'Sahi mobile number bharein' : !/^\S+@\S+\.\S+$/.test(d.email) ? 'Sahi email bharein' : '');
+const badAddress = (d) => (!d.name || !d.house || !d.area || !d.city || !d.district || !d.state || !d.country ? 'Address ke * wale khane bharein' : !/^[6-9]\d{9}$/.test(d.phone) ? 'Sahi mobile number bharein' : !/^\d{6}$/.test(d.pin) ? '6 ank ka PIN bharein' : '');
+const line = (a) => [a.house, a.area, a.landmark, a.city, a.district, a.state, a.country, a.pin].filter(Boolean).join(', ');
+const complete = () => currentUser?.first && currentUser.addresses?.length;
+const put = (changes) => {
+  currentUser = { ...currentUser, ...changes };
+  if (currentUser.first) currentUser.name = `${currentUser.first} ${currentUser.last}`;
+  const a = currentUser.addresses?.find((x) => x.def) || currentUser.addresses?.[0];
+  currentUser.address = a ? line(a) : ''; currentLocation = a ? `${a.city} ${a.pin}` : '';
+  saveProfile();
+};
+const page = (title, body, back = true) => {
+  view.innerHTML = `${back ? '<button type="button" data-m="home" class="text-green-700 font-bold text-sm">‹ Back</button>' : ''}<div class="font-extrabold my-2">${title}</div><div class="space-y-2">${body}</div>`;
+};
+const button = (m, label, arg = '') => `<button type="button" data-m="${m}" data-a="${esc(arg)}" class="w-full py-2.5 rounded-xl bg-green-700 text-white font-bold text-sm">${label}</button>`;
+const item = (m, label) => `<button type="button" data-m="${m}" class="w-full flex justify-between py-2.5 border-b text-sm"><span>${label}</span><span>›</span></button>`;
+const emptyAddress = () => ({ name: currentUser.name, phone: currentUser.phone, country: 'India', state: 'Bihar' });
+const onboard = () => {
+  const [first, ...rest] = (currentUser.name || '').split(' ');
+  page('Apni profile poori karein', `<div class="text-xs">* zaroori hai</div>${inputs(PERSONAL, 'u_', { first, last: rest.join(' '), ...currentUser })}<div class="font-extrabold pt-2">Address Details</div>${inputs(ADDRESS, 'a_', emptyAddress())}${button('create', 'Save & Continue')}`, false);
+};
+const home = () => {
+  const u = currentUser;
+  page('', `<div class="text-center">${u.photo ? `<img src="${esc(u.photo)}" alt="" class="w-20 h-20 rounded-full object-cover mx-auto">` : '<div class="text-5xl">👤</div>'}<div class="font-extrabold">${esc(u.name)}</div><div class="text-xs">${esc(u.email)}</div></div>
+    ${item('personal', '👤 Personal Details / Edit Profile')}${item('addresses', '📍 Address Details / Manage')}
+    <div class="font-extrabold pt-2">Shopping</div>${item('orders', '📦 My Orders')}${item('again', '🔁 Buy Again')}${item('wish', '♥ Wishlist / Saved Products')}${item('cart', '🛒 My Cart')}${item('recent', '🕘 Recently Viewed')}${item('rate', '⭐ My Ratings')}
+    <div class="font-extrabold pt-2">Account Settings</div>${item('security', '🔐 Login & Security')}${item('notify', '🔔 Order alerts: ' + (u.alerts === false ? 'Off' : 'On'))}${item('lang', 'अ Language')}${item('help', '💬 Customer Support')}${item('delete', '🗑 Delete Account')}${item('out', '🚪 Logout')}`, false);
+};
+const bought = () => [...new Set(orders.flatMap((o) => o.items.map((i) => i.id)))].map(byId).filter(Boolean);
+const products = (title, list, extra) => page(title, list.map((p) => `<div class="border rounded-xl p-2 text-sm flex justify-between items-center gap-2"><span>${esc(p.emoji)} ${esc(p.en)} ₹${Number(p.price)}</span>${extra(p)}</div>`).join('') || '<div class="text-xs">Abhi kuch nahi hai</div>');
+const addButton = (p) => (p.inStock === false ? 'Out of stock' : `<button type="button" data-m="add" data-a="${esc(p.id)}" class="px-3 py-1 rounded-lg bg-green-700 text-white text-xs">Add</button>`);
+const actions = {
+  home,
+  create: () => {
+    const d = read(PERSONAL, 'u_'), a = read(ADDRESS, 'a_'), bad = badPersonal(d) || badAddress(a);
+    if (bad) return showToast(bad);
+    put({ ...d, addresses: [{ ...a, def: true }] }); home();
+  },
+  personal: () => page('Personal Details', `<label class="block text-xs font-bold">Profile Picture<input id="u_photo" type="file" accept="image/*" class="block text-xs"></label>${inputs(PERSONAL, 'u_', currentUser)}${button('savePersonal', 'Save')}`),
+  savePersonal: () => { const d = read(PERSONAL, 'u_'), bad = badPersonal(d); if (bad) return showToast(bad); put(d); home(); },
+  addresses: () => page('Addresses', (currentUser.addresses || []).map((a, i) => `<div class="border rounded-xl p-2 text-xs"><b>${esc(a.type)}${a.def ? ' • Default' : ''}</b><br>${esc(a.name)}, ${esc(a.phone)}<br>${esc(line(a))}<div class="flex gap-3 font-bold pt-1"><button type="button" data-m="edit" data-a="${i}">Edit</button><button type="button" data-m="def" data-a="${i}">Make default</button><button type="button" data-m="remove" data-a="${i}">Delete</button></div></div>`).join('') + button('edit', '+ Add address', -1)),
+  edit: (i) => { const a = currentUser.addresses?.[i] || emptyAddress(); page('Address', `${inputs(ADDRESS, 'a_', a)}<label class="text-sm"><input id="a_def" type="checkbox" ${a.def ? 'checked' : ''}> Default Address</label>${button('saveAddress', 'Save', i)}`); },
+  saveAddress: (i) => {
+    const a = { ...read(ADDRESS, 'a_'), def: $('a_def').checked }, bad = badAddress(a);
+    if (bad) return showToast(bad);
+    let list = [...(currentUser.addresses || [])];
+    if (a.def) list = list.map((x) => ({ ...x, def: false }));
+    if (Number(i) < 0) list.push(a); else list[i] = a;
+    put({ addresses: list }); actions.addresses();
+  },
+  def: (i) => { put({ addresses: currentUser.addresses.map((x, n) => ({ ...x, def: n === Number(i) })) }); actions.addresses(); },
+  remove: (i) => { if (currentUser.addresses.length < 2) return showToast('Ek address zaroori hai'); put({ addresses: currentUser.addresses.filter((x, n) => n !== Number(i)) }); actions.addresses(); },
+  again: () => products('Buy Again', bought(), addButton),
+  recent: () => products('Recently Viewed', (currentUser.recent || []).map(byId).filter(Boolean), addButton),
+  add: (id) => addToCart(id),
+  rate: () => products('My Ratings (sirf aapko dikhti hain)', bought(), (p) => `<span>${[1, 2, 3, 4, 5].map((n) => `<button type="button" data-m="star" data-a="${esc(p.id)}|${n}">${n <= (currentUser.ratings?.[p.id] || 0) ? '★' : '☆'}</button>`).join('')}</span>`),
+  star: (arg) => { const [id, n] = arg.split('|'); put({ ratings: { ...currentUser.ratings, [id]: Number(n) } }); actions.rate(); },
+  security: () => page('Login & Security', `<div class="text-sm">Aap Google account se login hain: <b>${esc(auth.currentUser?.email || currentUser.email)}</b><br>Password aur 2-Step Verification Google account settings se badlein.</div>${button('out', 'Logout')}`),
+  notify: () => { put({ alerts: currentUser.alerts === false }); home(); },
+  lang: () => toggleLang(),
+  help: () => triggerSupportWhatsApp(),
+  orders: () => { closeModal('authModal'); openCartModal('orders'); },
+  cart: () => { closeModal('authModal'); openCartModal('cart'); },
+  wish: () => { closeModal('authModal'); openWishlistModal(); },
+  out: () => logoutUser(),
+  delete: async () => {
+    if (!confirm('Account aur profile hamesha ke liye delete karein? Dukaan ke order records rahenge.')) return;
+    try {
+      const u = auth.currentUser;
+      await u.reauthenticateWithPopup(new firebase.auth.GoogleAuthProvider());
+      await db.doc('users/' + u.uid).delete();
+      await u.delete();
+      currentUser = null; currentLocation = ''; saveState(true); updateBadges(); closeModal('authModal'); showToast('Account delete ho gaya');
+    } catch (e) { authFail(e); }
+  },
+};
+view.addEventListener('click', (e) => { const b = e.target.closest('[data-m]'); if (b) actions[b.dataset.m](b.dataset.a); });
+view.addEventListener('change', (e) => {
+  if (e.target.id !== 'u_photo' || !e.target.files[0]) return;
+  const img = new Image();
+  img.onload = () => {
+    const c = document.createElement('canvas'), s = Math.min(img.width, img.height);
+    c.width = c.height = 200;
+    c.getContext('2d').drawImage(img, (img.width - s) / 2, (img.height - s) / 2, s, s, 0, 0, 200, 200);
+    put({ photo: c.toDataURL('image/jpeg', 0.7) }); showToast('Photo save ho gayi');
+  };
+  img.src = URL.createObjectURL(e.target.files[0]);
+});
+openAuthModal = () => {
+  if (currentUser && !complete() && !auth.currentUser) currentUser = null;
+  if (!currentUser) return openAuthOld();
+  $('authStepPhone').classList.add('hidden'); $('authStepProfile').classList.add('hidden'); view.classList.remove('hidden');
+  if (complete()) home(); else onboard();
+  openModal('authModal');
+};
+signInWithGoogleDemo = async () => {
+  try {
+    const { user } = await auth.signInWithPopup(new firebase.auth.GoogleAuthProvider());
+    const saved = (await db.doc('users/' + user.uid).get()).data()?.profile;
+    currentUser = saved || { name: user.displayName || '', email: user.email, photo: user.photoURL || '', phone: '', address: '' };
+    currentLocation = ''; if (complete()) put({}); else saveProfile();
+    openAuthModal();
+  } catch (e) { showToast('Google sign-in: ' + (e.code || e.message)); }
+};
+const logoutOld = logoutUser;
+logoutUser = () => { currentLocation = ''; logoutOld(); };
+$('productGrid').addEventListener('click', (e) => {
+  const id = e.target.closest('#productGrid > div')?.innerHTML.match(/toggleWishlist\('([\w-]+)'\)/)?.[1];
+  if (id && currentUser) put({ recent: [id, ...(currentUser.recent || []).filter((x) => x !== id)].slice(0, 10) });
+}, true);
+const toastOld = showToast;
+showToast = (m) => { if (currentUser?.alerts === false && /^Order TK/.test(m)) return; toastOld(m); };
+
+// ===== Lock button for the WhatsApp number =====
+const wa = $('settingWhatsapp');
+if (wa) {
+  if ($('toggleWhatsappLockBtn')) $('toggleWhatsappLockBtn').style.display = 'none';
+  const b = document.createElement('button');
+  b.type = 'button'; b.className = 'mt-1 block text-xs font-bold text-amber-700';
+  const set = (locked) => { wa.disabled = wa.readOnly = locked; siteSettings.whatsappLocked = locked; b.textContent = locked ? '🔒 Locked (tap to unlock)' : '🔓 Unlocked (tap to lock)'; };
+  b.onclick = () => set(!wa.disabled);
+  (wa.parentElement.classList.contains('flex') ? wa.parentElement : wa).after(b); set(true);
+  const save2 = saveSiteSettings;
+  saveSiteSettings = () => {
+    const number = wa.value.replace(/\D/g, '');
+    if (!wa.disabled && number.length >= 10) siteSettings.whatsapp = number;
+    save2(); set(true); saveState();
+  };
+}
+
+// ===== Delivery location: GPS or typing with suggestions (Photon / OpenStreetMap) =====
+if (!localStorage.getItem('tf_loc_reset')) { currentLocation = ''; localStorage.setItem('tf_loc_reset', '1'); saveState(true); updateBadges(); }
+const placeName = (p) => [...new Set([p.name, p.street, p.district, p.city, p.county, p.state, p.postcode].filter(Boolean))].join(', ');
+const pickPlace = (text) => { currentLocation = text; saveState(true); updateBadges(); closeModal('locationModal'); };
+const geo = async (path) => (await (await fetch('https://photon.komoot.io/' + path)).json()).features || [];
+const showPlaces = (names) => {
+  const box = $('locationSuggestions');
+  box.innerHTML = names.map((n) => `<button type="button" class="w-full text-left px-3 py-2 rounded-xl border text-xs">📍 ${esc(n)}</button>`).join('');
+  [...box.children].forEach((b, i) => { b.onclick = () => pickPlace(names[i]); });
+};
+const gps = document.createElement('button');
+gps.type = 'button'; gps.className = 'w-full py-2.5 rounded-xl border border-green-700 text-green-700 font-bold text-sm';
+gps.textContent = '🎯 Use my current location';
+gps.onclick = () => {
+  if (!navigator.geolocation) return showToast('Location type karein');
+  showToast('Location dhoondh rahe hain...');
+  navigator.geolocation.getCurrentPosition(async ({ coords }) => {
+    try {
+      const [f] = await geo(`reverse?lat=${coords.latitude}&lon=${coords.longitude}`);
+      if (f) pickPlace(placeName(f.properties)); else showToast('Location type karein');
+    } catch (_) { showToast('Location nahi mili, type karein'); }
+  }, () => showToast('Location permission nahi mili, type karein'), { enableHighAccuracy: true, timeout: 15000 });
+};
+$('locationSearchInput').before(gps);
+let typing;
+handleLocationInput = () => {
+  clearTimeout(typing);
+  const q = $('locationSearchInput').value.trim();
+  if (q.length < 3) return showPlaces([]);
+  typing = setTimeout(async () => {
+    try {
+      const found = await geo(`api/?limit=6&lat=24.65&lon=84.43&q=${encodeURIComponent(q)}`);
+      if (q === $('locationSearchInput').value.trim()) showPlaces(found.map((f) => placeName(f.properties)));
+    } catch (_) { showPlaces([]); }
+  }, 400);
+};
+openLocationModal = () => { $('locationSearchInput').value = ''; showPlaces([]); openModal('locationModal'); };
+if (!sessionStorage.getItem('tf_loc_asked')) { sessionStorage.setItem('tf_loc_asked', '1'); openLocationModal(); }
+
+// ===== Admin: clear all orders from the database =====
+clearAllOrders = async () => {
+  if (!adminLoggedIn || !adminOrders.length) return showToast('Koi order nahi hai');
+  if (prompt(`${adminOrders.length} orders hamesha ke liye delete honge. Pakka karne ke liye CLEAR likhein`) !== 'CLEAR') return;
+  try {
+    const list = [...adminOrders];
+    for (let i = 0; i < list.length; i += 400) {
+      const batch = db.batch();
+      list.slice(i, i + 400).forEach((o) => batch.delete(db.collection('orders').doc(o._id)));
+      await batch.commit();
+    }
+    showToast('Saare orders delete ho gaye');
+  } catch (e) { fail(e); }
+};
+
+// ===== Profile photo on the bottom Account button =====
+const accountIcon = $('authBtnMobileText').previousElementSibling;
+const defaultIcon = accountIcon?.innerHTML;
+const badgesOld = updateBadges;
+updateBadges = () => {
+  badgesOld();
+  if (accountIcon) accountIcon.innerHTML = currentUser?.photo ? `<img src="${esc(currentUser.photo)}" alt="" style="width:24px;height:24px;border-radius:50%;object-fit:cover">` : defaultIcon;
+};
+updateBadges();

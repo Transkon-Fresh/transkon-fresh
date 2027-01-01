@@ -1,1460 +1,322 @@
+
 <!DOCTYPE html>
-<html lang="en">
+<html>
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <title>Transkon Fresh — Farm-Fresh Vegetables &amp; More</title>
-  <meta name="description" content="60+ farm-fresh vegetables & daily essentials delivered fast. Direct WhatsApp order & styled invoice." />
-  <meta property="og:type" content="website" />
-  <meta property="og:site_name" content="Transkon Fresh" />
-  <meta property="og:title" content="Transkon Fresh — Farm-Fresh Vegetables & More" />
-  <meta property="og:description" content="60+ daily essentials • Direct WhatsApp order • Styled PDF invoice" />
-  <meta property="og:image" content="https://placehold.co/1200x630/15803d/ffffff?text=Transkon+Fresh" />
-  <meta name="twitter:card" content="summary_large_image" />
-  <meta name="twitter:title" content="Transkon Fresh — Farm-Fresh Vegetables & More" />
-  <meta name="twitter:description" content="60+ daily essentials • Direct WhatsApp order • Styled PDF invoice" />
-  <meta name="twitter:image" content="https://placehold.co/1200x630/15803d/ffffff?text=Transkon+Fresh" />
-  <script src="https://cdn.tailwindcss.com"></script>
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+  <base target="_top">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
   <style>
-    body { font-family: 'Inter', sans-serif; }
-    .line-through-red { text-decoration: line-through; text-decoration-color: #dc2626; color: #9ca3af; }
-    @keyframes shakeX {
-      0%, 100% { transform: translateX(0); }
-      25% { transform: translateX(-5px); }
-      75% { transform: translateX(5px); }
+    body {
+      font-family: Arial, sans-serif;
+      background: #f1f8f2;
+      padding: 15px;
+      margin: 0;
     }
-    .shake-error { animation: shakeX 0.25s ease-in-out 2; }
-    @media print {
-      header, nav, #toast, #stickyCart, .no-print { display: none !important; }
+    .container {
+      max-width: 520px;
+      margin: auto;
+      background: white;
+      padding: 20px;
+      border-radius: 14px;
     }
-    .tf-header-blinkit {
-      background: #ffffff;
-      border-bottom: 1px solid #eeeeee;
+    h2 {
+      text-align: center;
+      color: #16823b;
+      margin-bottom: 5px;
     }
-    .tf-location-pill {
-      transition: background-color 0.2s ease;
+    .sub {
+      text-align: center;
+      color: #666;
+      margin-bottom: 22px;
     }
-    .tf-location-pill:hover {
-      background-color: #f8fafc;
+    label {
+      display: block;
+      font-weight: bold;
+      margin-top: 16px;
+      margin-bottom: 7px;
     }
-    .tf-search-box {
-      background: #f8f8f8;
-      border: 1px solid #e8e8e8;
-      border-radius: 12px;
-      transition: all 0.2s ease;
+    input, textarea, select {
+      width: 100%;
+      box-sizing: border-box;
+      padding: 12px;
+      border: 1px solid #ccc;
+      border-radius: 7px;
+      font-size: 15px;
     }
-    .tf-search-box:focus-within {
-      background: #ffffff;
-      border-color: #16a34a;
-      box-shadow: 0 0 0 3px rgba(22, 163, 74, 0.12);
+    .dropdown {
+      border: 1px solid #ccc;
+      border-radius: 7px;
+      padding: 12px;
+      cursor: pointer;
+      background: white;
     }
-    .tf-mobile-dock.is-scrolling { opacity: 0.78 !important; }
-    @media (min-width: 768px) { .tf-mobile-dock { display: none !important; } }
-    .tf-modal-layer { z-index: 2147483640 !important; }
-    .tf-toast-layer { z-index: 2147483646 !important; }
-    .tf-sheet-scroll {
-      -webkit-overflow-scrolling: touch;
-      overscroll-behavior: contain;
-      touch-action: pan-y;
+    #vegetableList {
+      display: none;
+      border: 1px solid #ddd;
+      border-radius: 7px;
+      margin-top: 5px;
+      padding: 10px;
+      max-height: 230px;
+      overflow-y: auto;
     }
-    .tf-cart-handle {
-      touch-action: none;
-      user-select: none;
-      background: linear-gradient(180deg, #f0fdf4 0%, #ffffff 100%);
-    }
-    .tf-cart-handle-pill {
-      width: 48px;
-      height: 6px;
-      border-radius: 9999px;
-      background: linear-gradient(90deg, #16a34a 0%, #84cc16 100%);
-      box-shadow: 0 1px 4px rgba(22, 163, 74, 0.25);
-      transition: transform 0.18s ease, width 0.18s ease, opacity 0.18s ease;
-    }
-    .tf-cart-handle:active .tf-cart-handle-pill,
-    .tf-cart-handle.is-dragging .tf-cart-handle-pill {
-      width: 64px;
-      transform: scaleY(1.15);
-    }
-    .tf-sheet-enter { transform: translateY(100%); }
-    .tf-sheet-open { transform: translateY(0); }
-    .tf-cart-footer-frozen {
-      position: sticky;
-      bottom: 0;
-      z-index: 25;
-      padding-bottom: calc(16px + env(safe-area-inset-bottom, 0px));
-      box-shadow: 0 -8px 24px rgba(15, 23, 42, 0.12);
-    }
-    @media (max-width: 767px) {
-      #cartModal { padding-bottom: calc(64px + env(safe-area-inset-bottom, 0px)) !important; }
-      #cartSheetCard { height: 100% !important; max-height: 100% !important; }
-    }
-    html, body { max-width: 100%; overflow-x: hidden; }
-    img { max-width: 100%; }
-    #productGrid { grid-template-columns: repeat(auto-fill, minmax(min(150px, 100%), 1fr)); }
-    #productGrid > div { min-width: 0; overflow-wrap: anywhere; }
-    #adminProductsList > div, #adminProductsList > div > div:first-child { flex-wrap: wrap; }
-    @media (max-width: 767px) {
-      input, select, textarea { font-size: 16px !important; }
-      body { padding-bottom: calc(140px + env(safe-area-inset-bottom, 0px)) !important; }
-      #toast { left: 12px; right: 12px; bottom: 130px; text-align: center; }
-    }
-    @media (min-width: 1536px) { .max-w-7xl { max-width: 1440px; } }
-    /* Blinkit-style rotating search placeholder */
-    @keyframes tfPlaceholderSlide {
-      0% { transform: translateY(100%); opacity: 0; }
-      10% { transform: translateY(0); opacity: 1; }
-      25% { transform: translateY(0); opacity: 1; }
-      35% { transform: translateY(-100%); opacity: 0; }
-      100% { transform: translateY(-100%); opacity: 0; }
-    }
-    .tf-search-anim-wrap {
-      position: relative;
-      height: 20px;
-      overflow: hidden;
-      pointer-events: none;
-    }
-    .tf-search-anim-item {
-      position: absolute;
-      inset: 0;
+    .option {
       display: flex;
       align-items: center;
-      font-size: 13px;
-      color: #64748b;
-      transform: translateY(100%);
-      opacity: 0;
-      animation: tfPlaceholderSlide 12s infinite ease-in-out;
+      gap: 9px;
+      padding: 8px 2px;
+      font-size: 14px;
     }
-    .tf-search-anim-item:nth-child(1) { animation-delay: 0s; }
-    .tf-search-anim-item:nth-child(2) { animation-delay: 2s; }
-    .tf-search-anim-item:nth-child(3) { animation-delay: 4s; }
-    .tf-search-anim-item:nth-child(4) { animation-delay: 6s; }
-    .tf-search-anim-item:nth-child(5) { animation-delay: 8s; }
-    .tf-search-anim-item:nth-child(6) { animation-delay: 10s; }
+    .option input {
+      width: auto;
+    }
+    .quantity-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin: 10px 0;
+    }
+    .quantity-row span {
+      flex: 1;
+      font-size: 14px;
+    }
+    .quantity-row input {
+      width: 115px;
+    }
+    button {
+      width: 100%;
+      background: #16823b;
+      color: white;
+      padding: 14px;
+      border: none;
+      border-radius: 8px;
+      font-size: 16px;
+      margin-top: 22px;
+      cursor: pointer;
+    }
+    #message {
+      text-align: center;
+      margin-top: 15px;
+      font-weight: bold;
+    }
+    .hint {
+      font-size: 12px;
+      color: #777;
+      margin-top: 5px;
+    }
   </style>
-  <link rel="manifest" href="manifest.json">
-  <meta name="theme-color" content="#15803d">
-  <link rel="apple-touch-icon" href="icon-192.png">
-  <script>if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');</script>
 </head>
-<body class="bg-slate-50 text-slate-900 pb-20 md:pb-0">
-  <div id="splash" style="position:fixed;inset:0;z-index:2147483647;background:#fff;display:flex;align-items:center;justify-content:center;transition:opacity .4s">
-    <img src="icon-512.png" alt="Transkon Fresh" style="width:62vw;max-width:280px;animation:splashIn .9s cubic-bezier(.2,1.4,.4,1) both">
-  </div>
-  <style>@keyframes splashIn { from { transform: scale(.4); opacity: 0; } to { transform: scale(1); opacity: 1; } }</style>
-  <script>
-    (function () {
-      var el = document.getElementById('splash');
-      setTimeout(function () { el.style.opacity = '0'; setTimeout(function () { el.remove(); }, 400); }, 1800);
-    })();
-  </script>
 
-  <!-- Top Header -->
-  <header class="sticky top-0 z-40 bg-white text-slate-900 shadow-sm border-b border-slate-200">
-    <div class="max-w-7xl mx-auto px-3 sm:px-5 py-2 flex items-center justify-between gap-2">
-      <div class="flex items-center gap-1.5 cursor-pointer select-none min-w-0" onclick="scrollToTop()">
-        <svg viewBox="0 0 36 36" class="w-7 h-7 shrink-0" fill="none" aria-hidden="true">
-          <path d="M27 8C17 8 9 14 9 25c0 1.6.8 2.8 2 3.2 3.5-5.2 8.2-10 14.5-13.6-4.3 4.8-7.8 9.6-10.5 15.6 8.2-.4 16.8-6.8 18.4-18 .5-3-.8-4.2-6.4-4.2Z" fill="#15803d"/>
-          <path d="M9.5 27.5c3.6-5.2 8.8-10.4 16-14.4" stroke="#dcfce7" stroke-width="1.8" stroke-linecap="round"/>
-        </svg>
-        <span class="font-extrabold italic text-base sm:text-xl tracking-tight text-green-800 truncate">
-          Transkon <span class="text-lime-600">Fresh</span>
-        </span>
-      </div>
+<body>
+<div class="container">
 
-      <button type="button" onclick="openLocationModal()" class="hidden lg:flex items-center gap-1.5 bg-slate-100 hover:bg-slate-200 border border-slate-200 px-3 py-1.5 rounded-full text-xs font-medium text-slate-700 max-w-[230px] truncate shrink-0">
-        <span class="text-rose-600">📍</span>
-        <span id="headerLocationText" class="truncate">Select Location</span>
-      </button>
+  <h2>🥬 FRESH VEGETABLES</h2>
+  <div class="sub">Wholesale & Bulk Order Form</div>
 
-      <div class="hidden lg:flex items-center gap-2 ml-auto shrink-0">
-        <button type="button" onclick="toggleLang()" id="langBtn" class="px-2.5 py-1 rounded-lg bg-green-700 text-white text-xs font-bold flex items-center gap-1.5">
-          <span id="langEnBadge" class="bg-white text-green-800 px-1.5 py-0.5 rounded text-[10px]">EN</span>
-          <span id="langHiBadge" class="opacity-90">हिंदी</span>
-        </button>
-        <button type="button" onclick="openAuthModal()" id="authBtnDesktop" class="px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-semibold flex items-center gap-1 whitespace-nowrap">
-          <span>👤</span> <span id="authBtnText">Sign In</span>
-        </button>
-        <button type="button" onclick="openWishlistModal()" class="px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-semibold flex items-center gap-1 whitespace-nowrap">
-          <span class="text-rose-500">♥</span> <span id="wishCountDesktop">0</span>
-        </button>
-        <button type="button" onclick="openAdminModal()" class="px-3 py-1.5 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 text-xs font-bold whitespace-nowrap">Admin</button>
-        <button type="button" onclick="triggerApkDownload()" class="px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-semibold whitespace-nowrap">⬇ APK</button>
-        <button type="button" onclick="openCartModal()" id="cartBtnDesktop" class="px-3.5 py-1.5 rounded-lg bg-green-700 hover:bg-green-800 text-white text-xs font-extrabold flex items-center gap-1.5 whitespace-nowrap shadow-sm">
-          <span>🛒</span> <span data-i18n="cart">Cart</span> (<span id="cartCountDesktop">0</span>)
-        </button>
-      </div>
+  <form id="orderForm" onsubmit="submitForm(event)">
 
-      <button type="button" onclick="toggleLang()" id="langBtnMobile" class="lg:hidden ml-auto px-2.5 py-1 rounded-lg bg-green-700 text-white text-xs font-bold shrink-0">EN | हिंदी</button>
-      <button type="button" onclick="openCartModal()" id="cartBtnMobileHeader" class="lg:hidden px-2.5 py-1 rounded-lg bg-slate-900 text-white text-xs font-extrabold shrink-0">
-        🛒 <span id="cartCountMobileHeader">0</span>
-      </button>
+    <label>Customer / Shop Name *</label>
+    <input type="text" id="name" required
+      placeholder="Enter customer or shop name">
+
+    <label>Mobile Number *</label>
+    <input type="tel" id="mobile" required
+      placeholder="Enter mobile number">
+
+    <label>Delivery Address *</label>
+    <textarea id="address" required
+      placeholder="Enter complete delivery address"></textarea>
+
+    <label>Select Vegetables *</label>
+
+    <div class="dropdown" onclick="toggleList()">
+      <span id="dropdownText">Choose vegetables ▼</span>
     </div>
 
-    <div class="lg:hidden px-3 pb-2 flex items-center justify-between text-xs text-slate-700 border-t border-slate-100 pt-1.5">
-      <button type="button" onclick="openLocationModal()" class="flex items-center gap-1 truncate">
-        <span class="text-rose-600">📍</span> <span id="mobileLocationText" class="truncate">Select Location</span> <span>›</span>
-      </button>
-      <div class="flex items-center gap-2 shrink-0 ml-2">
-        <button type="button" onclick="openAuthModal()" class="font-semibold text-slate-700">Account</button>
-        <button type="button" onclick="openWishlistModal()" class="font-semibold text-rose-600">♥ <span id="wishCountMobileHeader">0</span></button>
-        <button type="button" onclick="triggerApkDownload()" class="font-semibold text-slate-700">APK</button>
-        <button type="button" onclick="openAdminModal()" class="font-bold text-green-700">Admin</button>
-      </div>
+    <div id="vegetableList"></div>
+
+    <div class="hint">
+      Select multiple vegetables. Quantity fields will appear automatically.
     </div>
-  </header>
 
-  <!-- Hero Banner -->
-  <section id="heroBanner" class="bg-gradient-to-r from-green-800 via-green-700 to-emerald-700 text-white shadow-inner">
-    <div class="max-w-7xl mx-auto px-4 sm:px-6 py-5 sm:py-8 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-      <div class="space-y-2 max-w-xl min-w-0">
-        <h1 id="heroTitleEl" class="text-xl sm:text-3xl font-extrabold leading-snug tracking-tight break-words" data-i18n="heroTitle">
-          Farm-Fresh Transkon Fresh Delivered Fast
-        </h1>
-        <p id="heroTaglineEl" class="text-xs sm:text-sm text-green-100 break-words" data-i18n="heroSub">
-          60+ daily essentials • Direct WhatsApp order • Styled PDF invoice
-        </p>
-        <div class="pt-1 flex flex-wrap items-center gap-1.5 sm:gap-2">
-          <div class="relative">
-            <button type="button" onclick="toggleBrowseDropdown()" class="bg-green-900/80 hover:bg-green-900 text-white text-[11px] sm:text-xs font-semibold px-2.5 sm:px-3 py-1.5 rounded-lg border border-white/20 flex items-center gap-1">
-              <span>☰</span> <span data-i18n="browseCatalog">Browse Catalog</span> <span>▾</span>
-            </button>
-            <div id="browseDropdown" class="hidden absolute left-0 mt-1.5 w-48 bg-white text-slate-800 rounded-xl shadow-xl border border-slate-200 py-1.5 z-30 text-xs font-semibold">
-              <button type="button" onclick="selectCategory('All');toggleBrowseDropdown()" class="w-full text-left px-3.5 py-2 hover:bg-green-50">All (60)</button>
-              <button type="button" onclick="selectCategory('Roots');toggleBrowseDropdown()" class="w-full text-left px-3.5 py-2 hover:bg-green-50">Roots</button>
-              <button type="button" onclick="selectCategory('Daily');toggleBrowseDropdown()" class="w-full text-left px-3.5 py-2 hover:bg-green-50">Daily</button>
-              <button type="button" onclick="selectCategory('Beans & Gourds');toggleBrowseDropdown()" class="w-full text-left px-3.5 py-2 hover:bg-green-50">Beans &amp; Gourds</button>
-              <button type="button" onclick="selectCategory('Leafy');toggleBrowseDropdown()" class="w-full text-left px-3.5 py-2 hover:bg-green-50">Leafy</button>
-              <button type="button" onclick="selectCategory('Exotic');toggleBrowseDropdown()" class="w-full text-left px-3.5 py-2 hover:bg-green-50">Exotic</button>
-            </div>
-          </div>
-          <button type="button" onclick="selectCategory('Daily')" class="bg-green-900/60 hover:bg-green-900 text-white text-[11px] sm:text-xs font-semibold px-2.5 sm:px-3 py-1.5 rounded-lg border border-white/20">🔥 Fresh Deals</button>
-          <button type="button" onclick="openAdminModal('orders')" class="bg-green-900/60 hover:bg-green-900 text-white text-[11px] sm:text-xs font-semibold px-2.5 sm:px-3 py-1.5 rounded-lg border border-white/20">📦 My Orders</button>
-          <button type="button" onclick="triggerSupportWhatsApp()" class="bg-green-900/60 hover:bg-green-900 text-white text-[11px] sm:text-xs font-semibold px-2.5 sm:px-3 py-1.5 rounded-lg border border-white/20">💬 Support</button>
-        </div>
-      </div>
+    <label>Enter Required Quantity (KG)</label>
+    <div id="quantityFields"></div>
 
-      <div class="w-full lg:w-96 space-y-2.5">
-        <div class="relative">
-          <span class="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 text-sm z-10">🔍</span>
-          <input id="searchInput" type="text"
-            oninput="renderProducts();toggleSearchPlaceholder()"
-            onfocus="toggleSearchPlaceholder()"
-            onblur="toggleSearchPlaceholder()"
-            placeholder=" "
-            aria-label="Search vegetables"
-            class="w-full pl-10 pr-4 py-2.5 rounded-xl bg-slate-50 border border-slate-200 focus:bg-white text-slate-900 text-sm shadow focus:outline-none focus:ring-2 focus:ring-lime-300" />
-          <div id="searchAnimPlaceholder" class="tf-search-anim-wrap absolute left-10 right-4 top-1/2 -translate-y-1/2">
-            <span class="tf-search-anim-item">Search &quot;potato (aloo)&quot;</span>
-            <span class="tf-search-anim-item">Search &quot;tomato (tamatar)&quot;</span>
-            <span class="tf-search-anim-item">Search &quot;onion (pyaaz)&quot;</span>
-            <span class="tf-search-anim-item">Search &quot;ladyfinger (bhindi)&quot;</span>
-            <span class="tf-search-anim-item">Search &quot;spinach (palak)&quot;</span>
-            <span class="tf-search-anim-item">Search &quot;coriander (dhania)&quot;</span>
-          </div>
-        </div>
+    <label>Delivery Date *</label>
+    <input type="date" id="deliveryDate" required>
 
-        <div class="md:hidden grid grid-cols-4 gap-1.5 text-[11px] font-bold">
-          <button type="button" onclick="openCartModal()" class="bg-white text-green-900 py-2 rounded-xl shadow">🛒 Cart (<span id="heroCartCount">0</span>)</button>
-          <button type="button" onclick="openWishlistModal()" class="bg-white/15 text-white border border-white/20 py-2 rounded-xl">♥ Wish</button>
-          <button type="button" onclick="openAuthModal()" class="bg-white/15 text-white border border-white/20 py-2 rounded-xl">👤 Login</button>
-          <button type="button" onclick="openCartCheckout()" class="bg-lime-400 text-slate-950 font-extrabold py-2 rounded-xl">Order</button>
-        </div>
-      </div>
-    </div>
-  </section>
+    <label>Payment Method</label>
+    <select id="payment">
+      <option value="Cash on Delivery">Cash on Delivery</option>
+      <option value="UPI">UPI</option>
+      <option value="Bank Transfer">Bank Transfer</option>
+    </select>
 
-  <!-- Main Catalog -->
-  <main id="catalogSection" class="max-w-7xl mx-auto px-3 sm:px-5 py-5 space-y-4">
-    <div id="categoryChips" class="flex items-center gap-2 overflow-x-auto pb-1"></div>
-    <div id="productGrid" class="grid gap-2 sm:gap-3"></div>
-  </main>
+    <label>Additional Instructions</label>
+    <textarea id="instructions"
+      placeholder="Any special requirements?"></textarea>
 
-  <!-- Footer -->
-  <footer id="footerSection" class="bg-slate-950 text-slate-200 mt-6 border-t border-slate-800">
-    <div class="max-w-7xl mx-auto px-4 sm:px-6 py-8 grid grid-cols-1 md:grid-cols-3 gap-6">
-      <div class="space-y-2.5 text-xs">
-        <div class="flex items-center gap-2">
-          <svg viewBox="0 0 36 36" class="w-6 h-6 shrink-0" fill="none" aria-hidden="true">
-            <path d="M27 8C17 8 9 14 9 25c0 1.6.8 2.8 2 3.2 3.5-5.2 8.2-10 14.5-13.6-4.3 4.8-7.8 9.6-10.5 15.6 8.2-.4 16.8-6.8 18.4-18 .5-3-.8-4.2-6.4-4.2Z" fill="#22c55e"/>
-          </svg>
-          <span class="font-extrabold italic text-base text-white">Transkon <span class="text-lime-400">Fresh</span></span>
-        </div>
-        <p class="text-slate-400 leading-relaxed">
-          <span class="font-semibold text-slate-200" data-i18n="storeAddressLabel">Store Location:</span>
-          <span id="footerAddressText">Ramesh Chowk, Deo, Aurangabad, Bihar — 824202</span>
-        </p>
-        <a href="https://www.google.com/maps/search/?api=1&query=Ramesh+Chowk+Deo+Aurangabad+Bihar+824202"
-           target="_blank" rel="noopener noreferrer"
-           class="inline-flex items-center gap-1.5 text-xs font-bold text-lime-400 hover:underline">
-          <span>📍</span> <span data-i18n="openInMaps">Open in Google Maps ↗</span>
-        </a>
-      </div>
-
-      <div class="space-y-2 text-xs">
-        <div class="font-extrabold uppercase tracking-wider text-slate-400">Quick Links</div>
-        <button type="button" onclick="openLocationModal()" class="block text-slate-300 hover:text-white">Change Delivery Area</button>
-        <button type="button" onclick="openAuthModal()" class="block text-slate-300 hover:text-white">My Account &amp; Orders</button>
-        <button type="button" onclick="openWishlistModal()" class="block text-slate-300 hover:text-white">Saved Wishlist</button>
-        <button type="button" onclick="openCartModal()" class="block text-slate-300 hover:text-white">View Cart</button>
-        <div class="pt-2 text-slate-400">
-          <div class="font-bold text-slate-200 mb-1">Delivery &amp; Support</div>
-          <div>Morning Slot: 7:00 AM – 10:00 AM</div>
-          <div>Evening Slot: 5:00 PM – 8:00 PM</div>
-          <div>Direct WhatsApp Order + PDF Invoice</div>
-        </div>
-      </div>
-
-      <div class="space-y-2.5">
-        <div class="rounded-xl overflow-hidden border border-slate-800 bg-slate-900">
-          <iframe
-            title="Transkon Fresh Location Map"
-            src="https://www.google.com/maps?q=Ramesh+Chowk+Deo+824202&output=embed"
-            class="w-full h-36 border-0"
-            loading="lazy"
-            referrerpolicy="no-referrer-when-downgrade"></iframe>
-        </div>
-        <div class="flex flex-wrap gap-2">
-          <button type="button" onclick="triggerApkDownload()" class="bg-lime-500 hover:bg-lime-400 text-slate-950 font-extrabold text-xs px-3.5 py-2 rounded-lg">⬇ Download Android APK</button>
-          <button type="button" onclick="openAdminModal()" class="bg-slate-800 hover:bg-slate-700 text-white font-bold text-xs px-3.5 py-2 rounded-lg border border-slate-700">⚙ Admin Dashboard</button>
-        </div>
-      </div>
-    </div>
-    <div class="border-t border-slate-800/80 text-[11px] text-slate-500 py-3 px-4 sm:px-6 max-w-7xl mx-auto flex flex-wrap justify-between gap-2">
-      <span>© 2026 Transkon Fresh. All rights reserved.</span>
-      <span>Fresh Produce • Fast Local Delivery</span>
-    </div>
-  </footer>
-
-  <!-- Sticky Cart Bar (Mobile) -->
-  <div id="stickyCart" class="md:hidden fixed left-3 right-3 z-40 hidden" style="bottom:calc(62px + env(safe-area-inset-bottom,0px))">
-    <button type="button" onclick="openCartModal()" class="w-full bg-green-700 text-white rounded-xl px-4 py-3 flex justify-between text-sm font-extrabold shadow-xl">
-      <span id="stickyInfo"></span>
-      <span>View Cart ›</span>
+    <button type="submit" id="submitBtn">
+      Submit Order
     </button>
-  </div>
 
-  <!-- Toast -->
-  <div id="toast" class="tf-toast-layer fixed bottom-24 md:bottom-5 right-4 hidden bg-slate-900 text-white text-xs font-bold px-4 py-2.5 rounded-xl shadow-xl border border-slate-700"></div>
+    <div id="message"></div>
 
-  <!-- Mobile Bottom Nav -->
-  <nav id="mobileBottomDock" class="tf-mobile-dock md:hidden bg-white border-t border-slate-200 shadow-lg grid grid-cols-5 text-[10px] font-bold text-slate-700">
-    <button type="button" onclick="scrollToTop()" class="py-2 flex flex-col items-center gap-0.5 hover:text-green-700">
-      <span class="text-base">🏠</span>
-      <span data-i18n="home">Home</span>
-    </button>
-    <button type="button" id="mobileCategoriesBtn" class="py-2 flex flex-col items-center gap-0.5 hover:text-green-700">
-      <span class="text-base">🗂️</span>
-      <span data-i18n="categories">Categories</span>
-    </button>
-    <button type="button" onclick="openAuthModal()" class="py-2 flex flex-col items-center gap-0.5 hover:text-green-700">
-      <span class="text-base">👤</span>
-      <span id="authBtnMobileText">Account</span>
-    </button>
-    <button type="button" onclick="openWishlistModal()" class="py-2 flex flex-col items-center gap-0.5 hover:text-green-700 relative">
-      <span class="text-base">♥</span>
-      <span data-i18n="wishlist">Wishlist</span>
-      <span id="wishCountMobile" class="absolute top-1 right-3 bg-rose-500 text-white text-[9px] px-1 rounded-full">0</span>
-    </button>
-    <button type="button" onclick="openCartModal()" class="py-2 flex flex-col items-center gap-0.5 text-green-700 relative">
-      <span class="text-base">🛒</span>
-      <span data-i18n="cart">Cart</span>
-      <span id="cartCountMobile" class="absolute top-1 right-2 bg-green-700 text-white text-[9px] px-1.5 rounded-full">0</span>
-    </button>
-  </nav>
+  </form>
+</div>
 
-  <!-- Cart Modal -->
-  <div id="cartModal" class="tf-modal-layer fixed inset-0 bg-black/50 hidden items-end sm:items-center justify-center p-0 sm:p-4">
-    <div id="cartSheetCard" class="bg-slate-50 w-full max-w-lg h-[88dvh] sm:h-auto sm:max-h-[92vh] rounded-t-3xl sm:rounded-2xl flex flex-col overflow-hidden shadow-2xl border border-emerald-200/80 transition-transform duration-200 ease-out">
-      <div id="cartDragHandle" role="button" tabindex="0" aria-label="Slide down to close cart"
-        onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();closeModal('cartModal');}"
-        class="tf-cart-handle sm:hidden px-4 pt-2.5 pb-2 border-b border-emerald-100/80 flex items-center justify-between cursor-grab active:cursor-grabbing">
-        <span class="text-[10px] font-bold tracking-wide text-emerald-700/80 flex items-center gap-1">🌿 Eco Cart</span>
-        <span class="tf-cart-handle-pill"></span>
-        <span id="cartSlideHint" class="text-[10px] font-semibold text-slate-400">Slide ↓</span>
-      </div>
-      <div class="bg-white px-5 py-3 border-b border-slate-200 flex items-center justify-between">
-        <h3 id="cartModalTitle" class="font-extrabold text-base text-slate-900">My Cart (0)</h3>
-        <button type="button" onclick="closeModal('cartModal')" class="w-8 h-8 rounded-lg hover:bg-slate-100 text-slate-500 font-bold">✕</button>
-      </div>
-      <div class="px-4 py-2 bg-green-50 border-b border-green-100 text-xs text-green-900 flex items-center justify-between gap-2">
-        <span class="truncate">📍 <span id="cartAddressText">Select Location</span></span>
-        <button type="button" onclick="closeModal('cartModal');openLocationModal()" class="font-bold underline shrink-0">Change</button>
-      </div>
-      <div id="cartItemsContainer" class="tf-sheet-scroll flex-1 min-h-0 overflow-y-auto p-4 space-y-3"></div>
-      <div id="cartFooterBar" class="tf-cart-footer-frozen bg-white border-t border-slate-200 p-4 flex items-center justify-between gap-3 shrink-0">
-        <div>
-          <div class="text-[11px] text-slate-500" data-i18n="totalPayable">Total Payable</div>
-          <div id="cartTotalAmount" class="text-lg font-extrabold text-slate-900">₹0</div>
-        </div>
-        <button id="cartOrderNowBtn" type="button" onclick="handlePlaceOrderClick()" class="bg-green-700 hover:bg-green-800 text-white font-extrabold text-sm px-6 py-2.5 rounded-xl shadow shrink-0" data-i18n="placeOrder">PLACE ORDER</button>
-      </div>
-    </div>
-  </div>
+<script>
+const vegetables = [
+  "Potato – आलू",
+  "Onion – प्याज",
+  "Tomato – टमाटर",
+  "Cauliflower – फूलगोभी",
+  "Cabbage – पत्तागोभी",
+  "Brinjal – बैंगन",
+  "Lady Finger – भिंडी",
+  "Carrot – गाजर",
+  "Green Chilli – हरी मिर्च",
+  "Peas – मटर",
+  "Radish – मूली",
+  "Spinach – पालक",
+  "Bottle Gourd – लौकी",
+  "Pumpkin – कद्दू",
+  "Cucumber – खीरा"
+];
 
-  <!-- Wishlist Modal -->
-  <div id="wishlistModal" class="tf-modal-layer fixed inset-0 bg-black/50 hidden items-center justify-center p-4">
-    <div class="bg-white w-full max-w-md max-h-[80vh] rounded-2xl flex flex-col overflow-hidden shadow-2xl border border-slate-200">
-      <div class="px-5 py-3.5 border-b border-slate-100 flex items-center justify-between">
-        <h3 class="font-extrabold text-base text-slate-900" data-i18n="wishlist">Wishlist</h3>
-        <button type="button" onclick="closeModal('wishlistModal')" class="w-7 h-7 rounded-lg hover:bg-slate-100 text-slate-500 font-bold">✕</button>
-      </div>
-      <div id="wishlistContainer" class="flex-1 overflow-y-auto p-4 space-y-2.5"></div>
-    </div>
-  </div>
+const selected = new Map();
 
-  <!-- Location Modal -->
-  <div id="locationModal" class="tf-modal-layer fixed inset-0 bg-black/50 hidden items-center justify-center p-4">
-    <div class="bg-white w-full max-w-md rounded-2xl overflow-hidden shadow-2xl border border-slate-200">
-      <div class="px-5 py-3.5 border-b border-slate-100 flex items-center justify-between">
-        <h3 class="font-extrabold text-base text-slate-900" data-i18n="selectLocation">Select Delivery Location</h3>
-        <button type="button" onclick="closeModal('locationModal')" class="w-7 h-7 rounded-lg hover:bg-slate-100 text-slate-500 font-bold">✕</button>
-      </div>
-      <div class="p-4 space-y-3">
-        <input id="locationSearchInput" type="text" oninput="handleLocationInput()" placeholder="Search area, village, chowk, PIN..." class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-green-600" />
-        <div id="locationSuggestions" class="max-h-52 overflow-y-auto space-y-1.5"></div>
-        <button type="button" onclick="saveLocation()" class="w-full bg-green-700 hover:bg-green-800 text-white font-bold text-sm py-2.5 rounded-xl" data-i18n="saveLocation">Save Location</button>
-      </div>
-    </div>
-  </div>
+function buildList() {
+  const list = document.getElementById("vegetableList");
 
-  <!-- Auth Modal -->
-  <div id="authModal" class="tf-modal-layer fixed inset-0 bg-black/50 hidden items-center justify-center p-4">
-    <div class="bg-white w-full max-w-sm rounded-2xl overflow-hidden shadow-2xl border border-slate-200">
-      <div class="px-5 py-3.5 border-b border-slate-100 flex items-center justify-between">
-        <h3 class="font-extrabold text-sm sm:text-base text-slate-900" data-i18n="signInTitle">Sign In to Transkon Fresh</h3>
-        <button type="button" onclick="closeModal('authModal')" class="w-7 h-7 rounded-lg hover:bg-slate-100 text-slate-500 font-bold">✕</button>
-      </div>
-      <div class="p-4 space-y-3">
-        <div id="authLoggedInView" class="hidden space-y-3">
-          <div class="bg-green-50 border border-green-200 rounded-xl p-3 text-xs">
-            <div class="font-extrabold text-green-900 text-sm" id="profileDisplayName">-</div>
-            <div class="text-green-700" id="profileDisplayPhone">-</div>
-            <div class="text-slate-600 mt-1" id="profileDisplayAddress">-</div>
-          </div>
-          <button type="button" onclick="logoutUser()" class="w-full bg-rose-50 hover:bg-rose-100 text-rose-700 font-bold text-xs py-2.5 rounded-xl border border-rose-200" data-i18n="logout">Log Out</button>
-        </div>
+  vegetables.forEach(name => {
+    const label = document.createElement("label");
+    label.className = "option";
 
-        <div id="authStepPhone" class="space-y-2.5">
-          <button type="button" onclick="signInWithGoogleDemo()" class="w-full py-2.5 px-3 rounded-xl border border-slate-300 hover:bg-slate-50 text-xs font-bold text-slate-800 flex items-center justify-center gap-2">
-            <span class="font-extrabold text-blue-600">G</span> <span>Sign in with Google</span>
-          </button>
-          <div>
-            <input id="authPhoneInput" type="tel" maxlength="10" inputmode="numeric"
-              oninput="clearFieldError('authPhoneInput','authPhoneError')"
-              placeholder="Enter 10-digit mobile number"
-              class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-green-600" />
-            <p id="authPhoneError" class="text-[11px] font-semibold text-red-600 mt-1 hidden"></p>
-          </div>
-          <div class="flex items-center gap-2">
-            <button type="button" onclick="sendOtp()" class="px-3.5 py-2 rounded-xl border border-slate-300 hover:bg-slate-50 text-xs font-bold text-slate-800 shrink-0" data-i18n="sendOtp">Send OTP</button>
-            <input id="authOtpInput" type="text" maxlength="6" inputmode="numeric"
-              oninput="clearFieldError('authOtpInput','authOtpError')"
-              placeholder="Enter OTP"
-              class="flex-1 min-w-0 px-3 py-2 rounded-xl border border-slate-300 text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-green-600" />
-            <button type="button" onclick="verifyOtp()" class="px-4 py-2 rounded-xl bg-green-700 hover:bg-green-800 text-white text-xs font-bold shrink-0" data-i18n="verifyOtp">Verify</button>
-          </div>
-          <p id="authOtpError" class="text-[11px] font-semibold text-red-600 hidden"></p>
-          <div id="demoOtpBanner" class="hidden bg-amber-50 border border-amber-300 text-amber-900 text-[11px] font-semibold px-3 py-1.5 rounded-lg"></div>
-        </div>
+    const checkbox = document.createElement("input");
+    checkbox.type = "checkbox";
+    checkbox.value = name;
 
-        <div id="authStepProfile" class="hidden space-y-2.5">
-          <div>
-            <label class="block text-xs font-bold text-slate-700 mb-1" data-i18n="fullNameLabel">Full Name</label>
-            <input id="authNameInput" type="text" oninput="clearFieldError('authNameInput','authNameError')"
-              placeholder="Your Name"
-              class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-green-600" />
-            <p id="authNameError" class="text-[11px] font-semibold text-red-600 mt-1 hidden"></p>
-          </div>
-          <div>
-            <label class="block text-xs font-bold text-slate-700 mb-1" data-i18n="deliveryAddrLabel">Delivery Address</label>
-            <textarea id="authAddressInput" rows="2" oninput="clearFieldError('authAddressInput','authAddressError')"
-              placeholder="Village / Mohalla, Landmark, PIN"
-              class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-green-600"></textarea>
-            <p id="authAddressError" class="text-[11px] font-semibold text-red-600 mt-1 hidden"></p>
-          </div>
-          <button type="button" onclick="saveUserProfile()" class="w-full bg-green-700 hover:bg-green-800 text-white font-bold text-sm py-2.5 rounded-xl" data-i18n="saveContinue">Save &amp; Continue</button>
-        </div>
-      </div>
-    </div>
-  </div>
-
-  <!-- Admin Modal -->
-  <div id="adminModal" class="tf-modal-layer fixed inset-0 bg-black/60 hidden items-center justify-center p-2 sm:p-4">
-    <div class="bg-white w-full max-w-4xl max-h-[92vh] rounded-2xl flex flex-col overflow-hidden shadow-2xl border border-slate-200">
-      <div class="px-5 py-3.5 border-b border-slate-200 flex items-start justify-between">
-        <div>
-          <h3 class="font-extrabold text-base sm:text-lg text-slate-900">Transkon Admin Dashboard</h3>
-          <div id="adminStatsLabel" class="text-xs text-slate-500">Products: 60 • Orders: 0</div>
-        </div>
-        <button type="button" onclick="closeModal('adminModal')" class="px-3 py-1.5 rounded-lg border border-slate-300 hover:bg-slate-50 text-xs font-bold text-slate-700">Close</button>
-      </div>
-
-      <div id="adminLoginView" class="p-6 max-w-sm mx-auto w-full space-y-3">
-        <div class="font-extrabold text-sm text-slate-900">Admin Login</div>
-        <input id="adminUserInput" type="text" placeholder="Username (admin)" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm" />
-        <input id="adminPassInput" type="password" placeholder="Password" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm" />
-        <p id="adminLoginError" class="text-xs font-semibold text-red-600 hidden"></p>
-        <button type="button" onclick="adminLogin()" class="w-full bg-green-700 hover:bg-green-800 text-white font-bold text-sm py-2.5 rounded-xl">Login</button>
-      </div>
-
-      <div id="adminPanelView" class="hidden flex-1 flex flex-col overflow-hidden bg-slate-50">
-        <div class="bg-white border-b px-4 py-2.5 flex flex-wrap gap-2 items-center">
-          <button type="button" onclick="switchAdminTab('products')" id="tabProductsBtn" class="px-3.5 py-1.5 rounded-lg text-xs font-bold bg-green-700 text-white">Products</button>
-          <button type="button" onclick="switchAdminTab('orders')" id="tabOrdersBtn" class="px-3.5 py-1.5 rounded-lg text-xs font-bold bg-slate-100 text-slate-700">All Orders</button>
-          <button type="button" onclick="switchAdminTab('settings')" id="tabSettingsBtn" class="px-3.5 py-1.5 rounded-lg text-xs font-bold bg-slate-100 text-slate-700">Settings</button>
-          <button type="button" onclick="adminLogout()" class="ml-auto px-3 py-1.5 rounded-lg text-xs font-bold text-rose-600 bg-rose-50">Logout</button>
-        </div>
-
-        <div id="adminProductsTab" class="flex-1 overflow-y-auto p-4 space-y-3">
-          <div class="bg-white border border-slate-200 rounded-xl p-3 space-y-2.5">
-            <div class="grid grid-cols-1 sm:grid-cols-5 gap-2">
-              <input id="newProdName" type="text" placeholder="Name" class="px-3 py-2 rounded-lg border text-xs" />
-              <input id="newProdCat" type="text" placeholder="Category" class="px-3 py-2 rounded-lg border text-xs" />
-              <input id="newProdPrice" type="number" placeholder="Price ₹" class="px-3 py-2 rounded-lg border text-xs" />
-              <input id="newProdUnit" type="text" placeholder="1 kg" class="px-3 py-2 rounded-lg border text-xs" />
-              <button type="button" onclick="addAdminProduct()" class="bg-green-700 hover:bg-green-800 text-white font-bold text-xs rounded-lg py-2">+ Add</button>
-            </div>
-            <div class="flex items-center gap-2 text-xs text-slate-500">
-              <span>Product Image:</span>
-              <input id="newProdImg" type="file" accept="image/*" class="text-xs" />
-            </div>
-          </div>
-          <input id="adminProdFilter" type="text" oninput="renderAdminProducts()" placeholder="Filter products..." class="w-full px-3 py-2 rounded-lg border bg-white text-xs" />
-          <div id="adminProductsList" class="space-y-2"></div>
-        </div>
-
-        <div id="adminOrdersTab" class="hidden flex-1 overflow-y-auto p-4 space-y-3">
-          <div class="bg-white border border-slate-200 rounded-xl p-3 space-y-2">
-            <div class="grid grid-cols-2 sm:grid-cols-5 gap-2">
-              <input id="manualOrderName" type="text" placeholder="Customer Name" class="px-2.5 py-2 rounded-lg border text-xs" />
-              <input id="manualOrderPhone" type="text" placeholder="Phone" class="px-2.5 py-2 rounded-lg border text-xs" />
-              <input id="manualOrderAddr" type="text" placeholder="Address" class="px-2.5 py-2 rounded-lg border text-xs" />
-              <input id="manualOrderItem" type="text" placeholder="Item" class="px-2.5 py-2 rounded-lg border text-xs" />
-              <input id="manualOrderTotal" type="number" placeholder="Total ₹" class="px-2.5 py-2 rounded-lg border text-xs" />
-            </div>
-            <div class="grid grid-cols-1 sm:grid-cols-4 gap-2 items-center">
-              <select id="manualOrderSlot" class="px-2.5 py-2 rounded-lg border text-xs bg-white">
-                <option value="Morning (7 AM - 10 AM)">Morning (7 AM - 10 AM)</option>
-                <option value="Evening (5 PM - 8 PM)">Evening (5 PM - 8 PM)</option>
-              </select>
-              <input id="manualOrderQty" type="number" min="1" value="1" class="px-2.5 py-2 rounded-lg border text-xs" />
-              <input id="manualOrderImg" type="file" accept="image/*" class="text-xs text-slate-500" />
-              <button type="button" onclick="addManualOrder()" class="bg-green-700 hover:bg-green-800 text-white font-bold text-xs rounded-lg py-2">+ Add Order</button>
-            </div>
-          </div>
-          <div class="flex gap-2">
-            <input id="adminOrderSearch" type="text" oninput="renderAdminOrders()" placeholder="Search orders..." class="flex-1 px-3 py-2 rounded-lg border bg-white text-xs" />
-            <button type="button" onclick="clearAllOrders()" class="px-3 py-2 rounded-lg border border-rose-200 bg-rose-50 text-rose-700 text-xs font-bold">Clear All Orders</button>
-          </div>
-          <div id="adminOrdersList" class="space-y-3"></div>
-        </div>
-
-        <div id="adminSettingsTab" class="hidden flex-1 overflow-y-auto p-4">
-          <div class="bg-white border border-slate-200 rounded-xl p-4 grid grid-cols-1 sm:grid-cols-2 gap-3 max-w-3xl">
-            <div>
-              <label class="block text-xs font-bold text-slate-700 mb-1">Store Name</label>
-              <input id="settingStoreName" type="text" class="w-full px-3 py-2 rounded-lg border text-xs" />
-            </div>
-            <div>
-              <label class="block text-xs font-bold text-slate-700 mb-1">Tagline</label>
-              <input id="settingTagline" type="text" class="w-full px-3 py-2 rounded-lg border text-xs" />
-            </div>
-            <div>
-              <label class="block text-xs font-bold text-slate-700 mb-1">WhatsApp Number (Locked)</label>
-              <input id="settingWhatsapp" type="text"  class="w-full px-3 py-2 rounded-lg border border-slate-200 bg-slate-100 text-slate-600 text-xs cursor-not-allowed" />
-            </div>
-            <div>
-              <label class="block text-xs font-bold text-slate-700 mb-1">Delivery Fee (₹)</label>
-              <input id="settingDeliveryFee" type="number" class="w-full px-3 py-2 rounded-lg border text-xs" />
-            </div>
-            <div>
-              <label class="block text-xs font-bold text-slate-700 mb-1">APK Download URL</label>
-              <input id="settingApkUrl" type="text" class="w-full px-3 py-2 rounded-lg border text-xs" />
-            </div>
-            <div>
-              <label class="block text-xs font-bold text-slate-700 mb-1">Brand Theme Color</label>
-              <input id="settingThemeColor" type="color" class="w-full h-9 rounded-lg border p-1" />
-            </div>
-            <div class="sm:col-span-2 flex flex-wrap gap-2 pt-2">
-              <button type="button" onclick="saveSiteSettings()" class="bg-green-700 hover:bg-green-800 text-white font-bold text-xs px-4 py-2 rounded-lg">Save All Changes</button>
-              <button type="button" onclick="resetCatalog60()" class="bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-200 font-bold text-xs px-4 py-2 rounded-lg">Reset 60 Catalog</button>
-              <button type="button" onclick="factoryResetSite()" class="ml-auto bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 font-bold text-xs px-4 py-2 rounded-lg">Factory Reset Site</button>
-            </div>
-          </div>
-        </div>
-      </div>
-    </div>
-  </div>
-
-  <!-- Branded PDF Invoice Modal -->
-  <div id="invoiceModal" class="tf-modal-layer fixed inset-0 bg-black/60 hidden items-center justify-center p-2 sm:p-4">
-    <div class="bg-white w-full max-w-2xl max-h-[92vh] rounded-2xl flex flex-col overflow-hidden shadow-2xl border border-slate-200">
-      <div class="px-5 py-3.5 border-b border-slate-200 flex items-center justify-between no-print">
-        <h3 class="font-extrabold text-sm sm:text-base text-slate-900">Tax / Order Invoice (PDF Ready)</h3>
-        <div class="flex items-center gap-2">
-          <button type="button" onclick="printInvoicePdf()" class="px-3.5 py-1.5 rounded-lg bg-green-700 hover:bg-green-800 text-white text-xs font-bold">⬇ Save / Print PDF</button>
-          <button type="button" onclick="closeModal('invoiceModal')" class="w-8 h-8 rounded-lg hover:bg-slate-100 text-slate-600 font-bold">✕</button>
-        </div>
-      </div>
-      <div id="invoiceSheetContent" class="tf-sheet-scroll flex-1 overflow-y-auto p-5 sm:p-7 bg-slate-50"></div>
-    </div>
-  </div>
-
-  <script>
-    const STORAGE_KEYS = {
-      CART: 'tf_cart_v1',
-      WISHLIST: 'tf_wish_v1',
-      USER: 'tf_user_v1',
-      LOCATION: 'tf_loc_v1',
-      ORDERS: 'tf_orders_v1',
-      SETTINGS: 'tf_settings_v1',
-      LANG: 'tf_lang_v1',
-      PRODUCTS: 'tf_products_v60_v1'
-    };
-
-    const LOCKED_WHATSAPP = '919341378100';
-    function waNumber() { return String(siteSettings.whatsapp || LOCKED_WHATSAPP).replace(/\D/g, ''); }
-    const SITE_MOTTO = 'Fresh Choices for a Healthy Lifestyle!';
-
-    const BASE_ITEMS = [
-      ['Potato (Aloo)', 'आलू', 'Roots', 30, '1 kg', '🥔'],
-      ['Onion (Pyaaz)', 'प्याज', 'Roots', 35, '1 kg', '🧅'],
-      ['Tomato (Tamatar)', 'टमाटर', 'Daily', 40, '1 kg', '🍅'],
-      ['Green Chilli', 'हरी मिर्च', 'Daily', 20, '250 g', '🌶️'],
-      ['Ginger (Adrak)', 'अदरक', 'Roots', 45, '250 g', '🫚'],
-      ['Garlic (Lahsun)', 'लहसुन', 'Roots', 60, '250 g', '🧄'],
-      ['Ladyfinger (Bhindi)', 'भिंडी', 'Beans & Gourds', 45, '500 g', '🌿'],
-      ['Brinjal (Baingan)', 'बैंगन', 'Daily', 35, '500 g', '🍆'],
-      ['Cauliflower (Gobhi)', 'फूलगोभी', 'Daily', 40, '1 pc', '🥦'],
-      ['Cabbage (Patta Gobhi)', 'पत्ता गोभी', 'Leafy', 30, '1 pc', '🥬'],
-      ['Spinach (Palak)', 'पालक', 'Leafy', 20, '250 g', '🥬'],
-      ['Coriander (Dhania)', 'धनिया', 'Leafy', 15, '100 g', '🌿'],
-      ['Mint (Pudina)', 'पुदीना', 'Leafy', 15, '100 g', '🌱'],
-      ['Fenugreek (Methi)', 'मेथी', 'Leafy', 25, '250 g', '🌿'],
-      ['Carrot (Gajar)', 'गाजर', 'Roots', 40, '500 g', '🥕'],
-      ['Radish (Mooli)', 'मूली', 'Roots', 25, '500 g', '🥕'],
-      ['Beetroot (Chukandar)', 'चुकंदर', 'Roots', 45, '500 g', '🫐'],
-      ['Bottle Gourd (Lauki)', 'लौकी', 'Beans & Gourds', 35, '1 pc', '🥒'],
-      ['Bitter Gourd (Karela)', 'करेला', 'Beans & Gourds', 45, '500 g', '🥒'],
-      ['Ridge Gourd (Turai)', 'तुरई', 'Beans & Gourds', 40, '500 g', '🥒'],
-      ['Pumpkin (Kaddu)', 'कद्दू', 'Beans & Gourds', 30, '500 g', '🎃'],
-      ['French Beans', 'फ्रेंच बीन्स', 'Beans & Gourds', 55, '500 g', '🫛'],
-      ['Green Peas (Matar)', 'मटर', 'Beans & Gourds', 60, '500 g', '🫛'],
-      ['Capsicum (Shimla)', 'शिमला मिर्च', 'Exotic', 70, '500 g', '🫑'],
-      ['Sweet Corn', 'स्वीट कॉर्न', 'Exotic', 35, '2 pcs', '🌽'],
-      ['Mushroom', 'मशरूम', 'Exotic', 65, '200 g', '🍄'],
-      ['Broccoli', 'ब्रोकली', 'Exotic', 85, '1 pc', '🥦'],
-      ['Cucumber (Kheera)', 'खीरा', 'Daily', 30, '500 g', '🥒'],
-      ['Lemon (Nimbu)', 'नींबू', 'Daily', 25, '250 g', '🍋'],
-      ['Drumstick (Sahjan)', 'सहजन', 'Beans & Gourds', 50, '250 g', '🌿']
-    ];
-
-    function build60Catalog() {
-      const list = [];
-      for (let i = 0; i < 60; i++) {
-        const src = BASE_ITEMS[i % BASE_ITEMS.length];
-        const suffix = i < 30 ? '' : ` Special #${i + 1}`;
-        list.push({ id: `p${i + 1}`, en: `${src[0]}${suffix}`, hi: `${src[1]}${suffix}`, cat: src[2], price: src[3], unit: src[4], emoji: src[5], inStock: true, img: '' });
-      }
-      return list;
-    }
-
-    const LOCAL_LOCATIONS = [
-      'Patna, Bihar, India',
-      'Kankarbagh, Patna, Bihar 800020',
-      'Boring Road, Patna, Bihar 800001',
-      'Bailey Road, Patna, Bihar 800014',
-      'Gaya, Bihar, India',
-      'Muzaffarpur, Bihar, India'
-    ];
-
-    const I18N = {
-      en: {
-        cart: 'Cart', heroTitle: 'Farm-Fresh Transkon Fresh Delivered Fast', heroSub: '60+ daily essentials • Direct WhatsApp order • Styled PDF invoice',
-        browseCatalog: 'Browse Catalog', storeAddressLabel: 'Store Location:', openInMaps: 'Open in Google Maps ↗', home: 'Home',
-        categories: 'Categories', wishlist: 'Wishlist', totalPayable: 'Total Payable', placeOrder: 'PLACE ORDER', signInTitle: 'Sign In to Transkon Fresh',
-        sendOtp: 'Send OTP', verifyOtp: 'Verify', fullNameLabel: 'Full Name', deliveryAddrLabel: 'Delivery Address', saveContinue: 'Save & Continue',
-        logout: 'Log Out', selectLocation: 'Select Delivery Location', saveLocation: 'Save Location'
-      },
-      hi: {
-        cart: 'कार्ट', heroTitle: 'खेत जैसी ताज़ी सब्ज़ियाँ अब आपके घर पर', heroSub: '60+ दैनिक ज़रूरतें • सीधा WhatsApp ऑर्डर • PDF बिल',
-        browseCatalog: 'कैटलॉग देखें', storeAddressLabel: 'दुकान का पता:', openInMaps: 'गूगल मैप में खोलें ↗', home: 'होम',
-        categories: 'श्रेणियाँ', wishlist: 'विशलिस्ट', totalPayable: 'कुल भुगतान', placeOrder: 'ऑर्डर करें', signInTitle: 'साइन इन / अकाउंट',
-        sendOtp: 'OTP भेजें', verifyOtp: 'सत्यापित करें', fullNameLabel: 'पूरा नाम', deliveryAddrLabel: 'डिलीवरी का पता', saveContinue: 'सेव करें और आगे बढ़ें',
-        logout: 'लॉग आउट', selectLocation: 'डिलीवरी लोकेशन चुनें', saveLocation: 'लोकेशन सेव करें'
-      }
-    };
-
-    function safeParse(key, fallback) {
-      try {
-        const raw = localStorage.getItem(key);
-        return raw ? JSON.parse(raw) : fallback;
-      } catch (_) {
-        return fallback;
-      }
-    }
-
-    let lang = localStorage.getItem(STORAGE_KEYS.LANG) || 'en';
-    if (!I18N[lang]) lang = 'en';
-    let selectedCategory = 'All';
-    let productsCatalog = safeParse(STORAGE_KEYS.PRODUCTS, null) || build60Catalog();
-    let cart = safeParse(STORAGE_KEYS.CART, []);
-    let wishlist = safeParse(STORAGE_KEYS.WISHLIST, []);
-    let currentUser = safeParse(STORAGE_KEYS.USER, null);
-    const savedLoc = (localStorage.getItem(STORAGE_KEYS.LOCATION) || '').trim();
-    let currentLocation = savedLoc && !/deo|aurangabad/i.test(savedLoc) ? savedLoc : '';
-    let orders = safeParse(STORAGE_KEYS.ORDERS, []);
-    let siteSettings = Object.assign({
-      storeName: 'Transkon Fresh',
-      tagline: '60+ daily essentials • Direct WhatsApp order • Styled PDF invoice',
-      whatsapp: LOCKED_WHATSAPP,
-      deliveryFee: 25,
-      apkUrl: 'https://appdropper.in/transkon-fresh',
-      themeColor: '#15803d',
-      address: 'Ramesh Chowk, Deo, Aurangabad, Bihar — 824202'
-    }, safeParse(STORAGE_KEYS.SETTINGS, {}));
-    
-
-    let pendingPhone = '';
-    let generatedOtp = '';
-    let pendingCheckoutAfterAuth = false;
-    let adminLoggedIn = false;
-    let checkoutStep = false;
-    let scrollIdleTimer = null;
-
-    const tx = (en, hi) => (lang === 'en' ? en : hi);
-    const byId = (id) => productsCatalog.find((p) => p.id === id);
-    const esc = (v) => String(v || '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-    const liveItems = () => cart.filter((c) => byId(c.id) && byId(c.id).inStock !== false);
-    const subTotal = () => liveItems().reduce((s, c) => s + byId(c.id).price * c.qty, 0);
-    const stepper = (id, q) => `<div class="flex items-center justify-between border border-green-600 rounded-lg overflow-hidden"><button type="button" aria-label="minus" onclick="updateCartQty('${id}',-1)" class="w-9 h-9 bg-green-50 text-green-800 text-lg font-extrabold">−</button><span class="px-3 text-sm font-extrabold">${q}</span><button type="button" aria-label="plus" onclick="updateCartQty('${id}',1)" class="w-9 h-9 bg-green-700 text-white text-lg font-extrabold">+</button></div>`;
-
-    function saveState() {
-      
-      try {
-        localStorage.setItem(STORAGE_KEYS.PRODUCTS, JSON.stringify(productsCatalog));
-        localStorage.setItem(STORAGE_KEYS.CART, JSON.stringify(cart));
-        localStorage.setItem(STORAGE_KEYS.WISHLIST, JSON.stringify(wishlist));
-        localStorage.setItem(STORAGE_KEYS.USER, JSON.stringify(currentUser));
-        localStorage.setItem(STORAGE_KEYS.LOCATION, currentLocation || '');
-        localStorage.setItem(STORAGE_KEYS.ORDERS, JSON.stringify(orders));
-        localStorage.setItem(STORAGE_KEYS.SETTINGS, JSON.stringify(siteSettings));
-        localStorage.setItem(STORAGE_KEYS.LANG, lang);
-      } catch (_) {}
-    }
-
-    function ensureMobileDockVisible() {
-      const dock = document.getElementById('mobileBottomDock');
-      if (!dock) return;
-      if (window.innerWidth < 768) {
-        dock.style.setProperty('display', 'grid', 'important');
-        dock.style.setProperty('position', 'fixed', 'important');
-        dock.style.setProperty('bottom', '0px', 'important');
-        dock.style.setProperty('visibility', 'visible', 'important');
-        dock.style.setProperty('opacity', '1', 'important');
-        dock.classList.remove('is-scrolling');
+    checkbox.addEventListener("change", function() {
+      if (this.checked) {
+        selected.set(name, "");
       } else {
-        dock.style.setProperty('display', 'none', 'important');
+        selected.delete(name);
       }
-    }
+      renderQuantities();
+    });
 
-    function handleScrollDockVisibility() {
-      const dock = document.getElementById('mobileBottomDock');
-      if (dock && window.innerWidth < 768) dock.classList.add('is-scrolling');
-      clearTimeout(scrollIdleTimer);
-      scrollIdleTimer = setTimeout(ensureMobileDockVisible, 140);
-    }
+    label.appendChild(checkbox);
+    label.appendChild(document.createTextNode(name));
+    list.appendChild(label);
+  });
+}
 
-    function showToast(msg) {
-      const t = document.getElementById('toast');
-      if (!t) return;
-      t.textContent = msg;
-      t.classList.remove('hidden');
-      clearTimeout(window.__toastTimer);
-      window.__toastTimer = setTimeout(() => t.classList.add('hidden'), 2600);
-    }
+function toggleList() {
+  const list = document.getElementById("vegetableList");
+  list.style.display =
+    list.style.display === "block" ? "none" : "block";
+}
 
-    function scrollToTop() { window.scrollTo({ top: 0, behavior: 'smooth' }); }
-    function toggleSearchPlaceholder() {
-      const input = document.getElementById('searchInput');
-      const wrap = document.getElementById('searchAnimPlaceholder');
-      if (!input || !wrap) return;
-      wrap.classList.toggle('hidden', input.value.length > 0 || document.activeElement === input);
-    }
-    function focusSearch() {
-      const s = document.getElementById('searchInput');
-      if (!s) return;
-      s.scrollIntoView({ behavior: 'smooth', block: 'center' });
-      s.focus();
-      toggleSearchPlaceholder();
-    }
-    function toggleBrowseDropdown() { document.getElementById('browseDropdown').classList.toggle('hidden'); }
-    function selectCategory(cat) { selectedCategory = cat; renderCategories(); renderProducts(); }
+function renderQuantities() {
+  const container = document.getElementById("quantityFields");
+  container.innerHTML = "";
 
-    function openModal(id) {
-      const el = document.getElementById(id);
-      if (!el) return;
-      el.classList.remove('hidden');
-      el.classList.add('flex');
-      el.style.display = 'flex';
-      if (id === 'cartModal') {
-        const sheet = document.getElementById('cartSheetCard');
-        if (sheet) {
-          sheet.style.transition = 'none';
-          sheet.classList.add('tf-sheet-enter');
-          sheet.classList.remove('tf-sheet-open');
-          requestAnimationFrame(() => {
-            requestAnimationFrame(() => {
-              sheet.style.transition = 'transform 0.28s cubic-bezier(0.22, 1, 0.36, 1)';
-              sheet.classList.remove('tf-sheet-enter');
-              sheet.classList.add('tf-sheet-open');
-            });
-          });
-        }
-      }
-    }
+  selected.forEach((quantity, name) => {
+    const row = document.createElement("div");
+    row.className = "quantity-row";
 
-    function closeModal(id) {
-      const el = document.getElementById(id);
-      if (!el) return;
-      if (id === 'cartModal') {
-        const sheet = document.getElementById('cartSheetCard');
-        if (sheet) {
-          sheet.style.transition = 'transform 0.22s ease-in';
-          sheet.style.transform = 'translateY(100%)';
-          setTimeout(() => {
-            sheet.style.transform = '';
-            sheet.classList.remove('tf-sheet-open');
-            el.classList.add('hidden');
-            el.classList.remove('flex');
-            el.style.display = 'none';
-          }, 200);
-          return;
-        }
-      }
-      el.classList.add('hidden');
-      el.classList.remove('flex');
-      el.style.display = 'none';
-    }
+    const title = document.createElement("span");
+    title.textContent = name;
 
-    function toggleLang() { lang = lang === 'en' ? 'hi' : 'en'; saveState(); applyLanguage(); }
+    const input = document.createElement("input");
+    input.type = "number";
+    input.min = "0.01";
+    input.step = "any";
+    input.required = true;
+    input.placeholder = "Enter KG";
+    input.value = quantity;
 
-    function applyLanguage() {
-      document.querySelectorAll('[data-i18n]').forEach((el) => {
-        const key = el.getAttribute('data-i18n');
-        if (I18N[lang][key]) el.textContent = I18N[lang][key];
-      });
-      document.getElementById('langEnBadge').className = lang === 'en' ? 'bg-white text-green-800 px-1.5 py-0.5 rounded text-[10px]' : 'opacity-80';
-      document.getElementById('langHiBadge').className = lang === 'hi' ? 'bg-white text-green-800 px-1.5 py-0.5 rounded text-[10px]' : 'opacity-80';
-      document.getElementById('searchInput').placeholder = tx('Search aloo, bhindi, palak, tomato...', 'आलू, भिंडी, पालक, टमाटर खोजें...');
-      renderCategories();
-      renderProducts();
-      updateBadges();
-    }
+    input.addEventListener("input", function() {
+      selected.set(name, this.value);
+    });
 
-    function updateBadges() {
-      const totalItems = cart.reduce((s, item) => s + item.qty, 0);
-      document.getElementById('cartCountDesktop').textContent = totalItems;
-      document.getElementById('cartCountMobile').textContent = totalItems;
-      const hdrCart = document.getElementById('cartCountMobileHeader');
-      const heroCart = document.getElementById('heroCartCount');
-      const hdrWish = document.getElementById('wishCountMobileHeader');
-      if (hdrCart) hdrCart.textContent = totalItems;
-      if (heroCart) heroCart.textContent = totalItems;
-      if (hdrWish) hdrWish.textContent = wishlist.length;
-      document.getElementById('wishCountDesktop').textContent = wishlist.length;
-      document.getElementById('wishCountMobile').textContent = wishlist.length;
+    row.appendChild(title);
+    row.appendChild(input);
+    container.appendChild(row);
+  });
 
-      const locLabel = currentLocation || tx('Select Location', 'लोकेशन चुनें');
-      document.getElementById('headerLocationText').textContent = locLabel;
-      document.getElementById('mobileLocationText').textContent = locLabel;
-      document.getElementById('cartAddressText').textContent = locLabel;
-      document.getElementById('footerAddressText').textContent = siteSettings.address;
-      document.getElementById('heroTaglineEl').textContent = siteSettings.tagline || I18N[lang].heroSub;
+  document.getElementById("dropdownText").textContent =
+    selected.size
+      ? selected.size + " vegetables selected ▼"
+      : "Choose vegetables ▼";
+}
 
-      const name = currentUser ? currentUser.name : (lang === 'en' ? 'Sign In' : 'साइन इन');
-      document.getElementById('authBtnText').textContent = name;
-      document.getElementById('authBtnMobileText').textContent = currentUser ? name.split(' ')[0] : (lang === 'en' ? 'Account' : 'अकाउंट');
-      document.getElementById('adminStatsLabel').textContent = `Products: ${productsCatalog.length} • Orders: ${orders.length}`;
+function submitForm(event) {
+  event.preventDefault();
 
-      const sticky = document.getElementById('stickyCart');
-      if (sticky) {
-        sticky.classList.toggle('hidden', !totalItems);
-        document.getElementById('stickyInfo').textContent = `${totalItems} item • ₹${subTotal()}`;
-      }
-    }
+  if (selected.size === 0) {
+    alert("Please select at least one vegetable.");
+    return;
+  }
 
-    function renderCategories() {
-      const cats = ['All', 'Roots', 'Daily', 'Beans & Gourds', 'Leafy', 'Exotic'];
-      document.getElementById('categoryChips').innerHTML = cats.map((c) => {
-        const active = c === selectedCategory;
-        return `<button type="button" onclick="selectCategory('${c}')" class="px-4 py-1.5 rounded-full text-xs font-bold whitespace-nowrap ${active ? 'bg-green-700 text-white shadow' : 'bg-white text-slate-700 border border-slate-200 hover:bg-slate-50'}">${c}</button>`;
-      }).join('');
-    }
+  const items = Array.from(selected, ([name, quantity]) => ({
+    name: name,
+    quantity: quantity
+  }));
 
-    function renderProducts() {
-      const q = document.getElementById('searchInput').value.trim().toLowerCase();
-      const list = productsCatalog.filter((p) => (selectedCategory === 'All' || p.cat === selectedCategory) && (!q || p.en.toLowerCase().includes(q) || p.hi.includes(q)));
-      document.getElementById('productGrid').innerHTML = list.map((p) => {
-        const c = cart.find((x) => x.id === p.id);
-        const action = p.inStock === false
-          ? `<div class="h-9 text-center text-xs font-bold text-rose-600 py-2">${tx('Out of Stock', 'स्टॉक ख़त्म')}</div>`
-          : c ? stepper(p.id, c.qty)
-          : `<button type="button" onclick="addToCart('${p.id}')" class="w-full h-9 bg-green-700 hover:bg-green-800 text-white text-xs font-extrabold rounded-lg">${tx('ADD TO CART', 'कार्ट में डालें')}</button>`;
-        return `<div class="bg-white rounded-xl border border-slate-200 p-3 flex flex-col shadow-sm">
-          <div class="flex justify-between"><div class="text-4xl">${p.img ? `<img src="${p.img}" alt="" class="w-12 h-12 object-cover rounded-lg">` : p.emoji}</div>
-          <button type="button" aria-label="wishlist" onclick="toggleWishlist('${p.id}')" class="self-start text-xl text-rose-500">${wishlist.includes(p.id) ? '♥' : '♡'}</button></div>
-          <div class="font-bold text-sm mt-1">${esc(lang === 'en' ? p.en : p.hi)}</div>
-          <div class="text-xs text-slate-500">${esc(p.unit)}</div>
-          <div class="font-extrabold my-1.5">₹${p.price}</div><div class="mt-auto">${action}</div></div>`;
-      }).join('') || `<p class="col-span-full text-center text-slate-500 py-8">${tx('No item found', 'कुछ नहीं मिला')}</p>`;
-    }
+  if (items.some(item =>
+    !item.quantity || Number(item.quantity) <= 0
+  )) {
+    alert("Please enter quantity for every selected vegetable.");
+    return;
+  }
 
-    function addToCart(id, qty = 1) {
-      const existing = cart.find((c) => c.id === id);
-      if (existing) existing.qty += qty; else cart.push({ id, qty });
-      saveState(); updateBadges(); renderProducts();
-      const p = byId(id);
-      if (p) showToast(`✓ ${lang === 'en' ? p.en : p.hi}`);
-    }
+  const data = {
+    name: document.getElementById("name").value.trim(),
+    mobile: document.getElementById("mobile").value.trim(),
+    address: document.getElementById("address").value.trim(),
+    deliveryDate: document.getElementById("deliveryDate").value,
+    payment: document.getElementById("payment").value,
+    instructions: document.getElementById("instructions").value,
+    items: items
+  };
 
-    function updateCartQty(id, delta) {
-      const idx = cart.findIndex((c) => c.id === id);
-      if (idx === -1) return;
-      cart[idx].qty += delta;
-      if (cart[idx].qty <= 0) cart.splice(idx, 1);
-      saveState(); updateBadges(); renderProducts(); renderCart();
-    }
+  const button = document.getElementById("submitBtn");
+  const message = document.getElementById("message");
 
-    function removeFromCart(id) { cart = cart.filter((c) => c.id !== id); saveState(); updateBadges(); renderProducts(); renderCart(); }
-    function moveToWishlistFromCart(id) { if (!wishlist.includes(id)) wishlist.push(id); removeFromCart(id); showToast(tx('Saved for later', 'बाद के लिए रखा गया')); }
-    function toggleWishlist(id) { if (wishlist.includes(id)) wishlist = wishlist.filter((x) => x !== id); else wishlist.push(id); saveState(); updateBadges(); renderProducts(); renderWishlist(); }
+  button.disabled = true;
+  button.textContent = "Submitting...";
+  message.textContent = "";
 
-    function openCartModal() { checkoutStep = false; renderCart(); openModal('cartModal'); }
-    function openCartCheckout() { checkoutStep = liveItems().length > 0; renderCart(); openModal('cartModal'); }
+  google.script.run
+    .withSuccessHandler(function(response) {
+      message.style.color = "green";
+      message.textContent = response;
 
-    function initCartSheetSlide() {
-      const handle = document.getElementById('cartDragHandle');
-      const sheet = document.getElementById('cartSheetCard');
-      const hint = document.getElementById('cartSlideHint');
-      if (!handle || !sheet) return;
-      let startY = 0, startTime = 0, deltaY = 0, dragging = false;
+      document.getElementById("orderForm").reset();
+      selected.clear();
 
-      const resetSheet = () => {
-        dragging = false;
-        handle.classList.remove('is-dragging');
-        sheet.style.transition = 'transform 0.26s cubic-bezier(0.22, 1, 0.36, 1)';
-        sheet.style.transform = 'translateY(0)';
-        if (hint) hint.textContent = 'Slide ↓';
-      };
+      document.querySelectorAll(
+        '#vegetableList input[type="checkbox"]'
+      ).forEach(box => box.checked = false);
 
-      const onStart = (clientY) => {
-        startY = clientY; startTime = Date.now(); deltaY = 0; dragging = true;
-        handle.classList.add('is-dragging');
-        sheet.style.transition = 'none';
-      };
+      renderQuantities();
 
-      const onMove = (clientY) => {
-        if (!dragging) return;
-        const dy = Math.max(0, clientY - startY);
-        deltaY = dy;
-        const damped = dy > 120 ? 120 + (dy - 120) * 0.35 : dy;
-        sheet.style.transform = `translateY(${damped}px)`;
-        if (hint) hint.textContent = dy > 68 ? 'Release ✕' : 'Slide ↓';
-      };
+      button.disabled = false;
+      button.textContent = "Submit Order";
+    })
+    .withFailureHandler(function(error) {
+      message.style.color = "red";
+      message.textContent = error.message;
 
-      const onEnd = () => {
-        if (!dragging) return;
-        const elapsed = Math.max(1, Date.now() - startTime);
-        const velocity = deltaY / elapsed;
-        const shouldClose = deltaY > 68 || (deltaY > 28 && velocity > 0.45);
-        dragging = false;
-        handle.classList.remove('is-dragging');
-        if (shouldClose) {
-          sheet.style.transition = 'transform 0.2s ease-in';
-          sheet.style.transform = 'translateY(100%)';
-          setTimeout(() => {
-            sheet.style.transform = '';
-            sheet.classList.remove('tf-sheet-open');
-            if (hint) hint.textContent = 'Slide ↓';
-            const modal = document.getElementById('cartModal');
-            if (modal) { modal.classList.add('hidden'); modal.classList.remove('flex'); modal.style.display = 'none'; }
-          }, 190);
-        } else {
-          resetSheet();
-        }
-        deltaY = 0;
-      };
+      button.disabled = false;
+      button.textContent = "Submit Order";
+    })
+    .submitOrder(data);
+}
 
-      handle.addEventListener('touchstart', (e) => { if (e.touches && e.touches.length) onStart(e.touches[0].clientY); }, { passive: true });
-      handle.addEventListener('touchmove', (e) => { if (e.touches && e.touches.length) onMove(e.touches[0].clientY); }, { passive: true });
-      handle.addEventListener('touchend', onEnd, { passive: true });
-      handle.addEventListener('touchcancel', resetSheet, { passive: true });
+buildList();
+</script>
 
-      handle.addEventListener('pointerdown', (e) => {
-        if (e.pointerType === 'touch') return;
-        onStart(e.clientY);
-        handle.setPointerCapture?.(e.pointerId);
-      });
-      handle.addEventListener('pointermove', (e) => {
-        if (e.pointerType === 'touch' || !dragging) return;
-        onMove(e.clientY);
-      });
-      handle.addEventListener('pointerup', (e) => {
-        if (e.pointerType === 'touch') return;
-        onEnd();
-        handle.releasePointerCapture?.(e.pointerId);
-      });
-      handle.addEventListener('pointercancel', resetSheet);
-    }
-
-    function renderCart() {
-      const box = document.getElementById('cartItemsContainer');
-      const btn = document.getElementById('cartOrderNowBtn');
-      const items = liveItems(), sub = subTotal(), fee = items.length ? Number(siteSettings.deliveryFee || 0) : 0;
-      document.getElementById('cartModalTitle').textContent = checkoutStep ? tx('Delivery Details', 'डिलीवरी की जानकारी') : `${tx('My Cart', 'मेरा कार्ट')} (${cart.reduce((s, c) => s + c.qty, 0)})`;
-      document.getElementById('cartTotalAmount').textContent = `₹${sub + fee}`;
-      btn.removeAttribute('data-i18n');
-      btn.textContent = checkoutStep ? tx('Order on WhatsApp', 'WhatsApp पर ऑर्डर भेजें') : tx('PLACE ORDER', 'ऑर्डर करें');
-      btn.classList.toggle('hidden', !items.length);
-      if (!cart.length) {
-        checkoutStep = false;
-        box.innerHTML = `<div class="text-center py-12"><div class="text-5xl">🛒</div><p class="my-3 font-bold">${tx('Your cart is empty', 'आपका कार्ट खाली है')}</p><button type="button" onclick="closeModal('cartModal')" class="bg-green-700 text-white font-bold px-6 py-2.5 rounded-lg">${tx('Shop Now', 'खरीदारी करें')}</button></div>`;
-        return;
-      }
-      const price = `<div class="bg-white rounded-xl border p-4 text-sm space-y-2"><div class="font-extrabold text-slate-500 text-xs">PRICE DETAILS</div>
-        <div class="flex justify-between"><span>${tx('Items total', 'सामान का दाम')}</span><span>₹${sub}</span></div>
-        <div class="flex justify-between"><span>${tx('Delivery fee', 'डिलीवरी चार्ज')}</span><span>₹${fee}</span></div>
-        <div class="flex justify-between font-extrabold border-t pt-2"><span>${tx('Total Payable', 'कुल भुगतान')}</span><span>₹${sub + fee}</span></div></div>`;
-      if (checkoutStep) {
-        const u = currentUser || {};
-        const field = 'w-full px-3 py-3 rounded-lg border border-slate-300 text-base bg-white';
-        box.innerHTML = `<button type="button" onclick="checkoutStep=false;renderCart()" class="text-green-700 font-bold text-sm">‹ ${tx('Back to cart', 'कार्ट पर वापस')}</button>
-          <input id="coName" class="${field}" placeholder="${tx('Your name', 'आपका नाम')}" autocomplete="name" value="${esc(u.name)}">
-          <input id="coPhone" class="${field}" type="tel" inputmode="numeric" maxlength="10" placeholder="${tx('10-digit mobile number', '10 अंकों का मोबाइल नंबर')}" value="${esc(u.phone)}">
-          <textarea id="coAddr" rows="2" class="${field}" placeholder="${tx('Village / Mohalla, landmark, PIN', 'गाँव / मोहल्ला, पहचान, PIN')}">${esc(u.address || currentLocation)}</textarea>
-          <select id="coSlot" class="${field}"><option>Morning (7 AM - 10 AM)</option><option>Evening (5 PM - 8 PM)</option></select>
-          <p id="coError" class="text-red-600 text-sm font-bold"></p>${price}`;
-        return;
-      }
-      box.innerHTML = cart.map((c) => {
-        const p = byId(c.id);
-        if (!p) return '';
-        const out = p.inStock === false;
-        return `<div class="bg-white rounded-xl border p-3"><div class="flex gap-3 items-center"><div class="text-4xl">${p.emoji}</div>
-          <div class="flex-1 min-w-0"><div class="font-bold text-sm">${esc(lang === 'en' ? p.en : p.hi)}</div><div class="text-xs text-slate-500">₹${p.price} / ${esc(p.unit)}</div>
-          <div class="font-extrabold ${out ? 'text-rose-600 text-xs' : ''}">${out ? tx('Out of Stock', 'स्टॉक ख़त्म') : '₹' + p.price * c.qty}</div></div>${out ? '' : stepper(p.id, c.qty)}</div>
-          <div class="grid grid-cols-2 border-t mt-3 pt-2 text-xs font-extrabold"><button type="button" onclick="moveToWishlistFromCart('${p.id}')" class="py-1">${tx('SAVE FOR LATER', 'बाद के लिए रखें')}</button><button type="button" onclick="removeFromCart('${p.id}')" class="py-1 text-rose-600">${tx('REMOVE', 'हटाएँ')}</button></div></div>`;
-      }).join('') + price;
-    }
-
-    function handlePlaceOrderClick() {
-      if (!liveItems().length) { showToast(tx('Cart is empty!', 'कार्ट खाली है!')); return; }
-      if (!checkoutStep) { checkoutStep = true; renderCart(); openModal('cartModal'); return; }
-      const val = (id) => document.getElementById(id).value.trim();
-      const name = val('coName'), phone = val('coPhone'), address = val('coAddr') || currentLocation, slot = val('coSlot');
-      const err = !name ? tx('Please enter your name', 'अपना नाम लिखें') : !/^[6-9]\d{9}$/.test(phone) ? tx('Enter a correct 10-digit mobile number', 'सही मोबाइल नंबर लिखें') : !address ? tx('Please select or enter your delivery address', 'कृपया डिलीवरी लोकेशन/पता चुनें') : '';
-      if (err) { document.getElementById('coError').textContent = err; showToast(err); return; }
-      currentUser = { name, phone, address }; currentLocation = address;
-      const items = liveItems().map((c) => { const p = byId(c.id); return { id: p.id, name: p.en, price: p.price, unit: p.unit, qty: c.qty, available: true }; });
-      const fee = Number(siteSettings.deliveryFee || 0), total = subTotal() + fee;
-      const id = 'TK' + String(Math.floor(100000 + Math.random() * 900000));
-      orders.unshift({ id, createdAt: Date.now(), status: 'Pending', customer: currentUser, slot, items, total });
-      const msg = `*New Order: ${id}*\nName: ${name}\nPhone: ${phone}\nAddress: ${address}\nSlot: ${slot}\n\n${items.map((i) => `• ${i.name} (${i.unit} x ${i.qty}) = ₹${i.price * i.qty}`).join('\n')}\nDelivery Fee: ₹${fee}\n*Total: ₹${total}*`;
-      window.open(`https://wa.me/${waNumber()}?text=${encodeURIComponent(msg)}`, '_blank', 'noopener');
-      cart = []; checkoutStep = false; saveState(); updateBadges(); renderProducts(); closeModal('cartModal');
-      showToast(tx('Now press Send in WhatsApp to confirm', 'ऑर्डर पक्का करने के लिए WhatsApp में Send दबाएँ'));
-    }
-
-    function openWishlistModal() { renderWishlist(); openModal('wishlistModal'); }
-    function renderWishlist() {
-      const el = document.getElementById('wishlistContainer');
-      if (!wishlist.length) { el.innerHTML = `<div class="text-center text-slate-500 text-sm py-8">No items in wishlist.</div>`; return; }
-      el.innerHTML = wishlist.map((id) => {
-        const p = byId(id);
-        if (!p) return '';
-        return `<div class="flex items-center gap-3 bg-slate-50 p-2.5 rounded-2xl border"><div class="w-12 h-12 rounded-xl bg-white flex items-center justify-center text-2xl">${p.emoji}</div><div class="flex-1"><div class="font-bold text-sm">${esc(lang === 'en' ? p.en : p.hi)}</div><div class="text-xs text-slate-500">₹${p.price} / ${esc(p.unit)}</div></div><button type="button" onclick="addToCart('${p.id}',1);toggleWishlist('${p.id}')" class="bg-green-700 text-white text-xs font-bold px-3 py-1.5 rounded-xl">Move to Cart</button></div>`;
-      }).join('');
-    }
-
-    function setFieldError(inputId, errorId, message) {
-      const input = document.getElementById(inputId);
-      const err = document.getElementById(errorId);
-      if (input) { input.classList.add('border-red-500', 'ring-2', 'ring-red-200', 'shake-error'); setTimeout(() => input.classList.remove('shake-error'), 550); }
-      if (err) { err.textContent = message; err.classList.remove('hidden'); }
-    }
-    function clearFieldError(inputId, errorId) {
-      const input = document.getElementById(inputId);
-      const err = document.getElementById(errorId);
-      if (input) input.classList.remove('border-red-500', 'ring-2', 'ring-red-200', 'shake-error');
-      if (err) { err.textContent = ''; err.classList.add('hidden'); }
-    }
-
-    function openAuthModal() {
-      ['authLoggedInView', 'authStepPhone', 'authStepProfile'].forEach((id) => document.getElementById(id).classList.add('hidden'));
-      clearFieldError('authPhoneInput', 'authPhoneError'); clearFieldError('authOtpInput', 'authOtpError');
-      clearFieldError('authNameInput', 'authNameError'); clearFieldError('authAddressInput', 'authAddressError');
-      if (currentUser) {
-        document.getElementById('authLoggedInView').classList.remove('hidden');
-        document.getElementById('profileDisplayName').textContent = currentUser.name || '-';
-        document.getElementById('profileDisplayPhone').textContent = currentUser.phone ? `+91 ${currentUser.phone}` : 'Google Account';
-        document.getElementById('profileDisplayAddress').textContent = currentUser.address || '-';
-      } else {
-        document.getElementById('authStepPhone').classList.remove('hidden');
-      }
-      openModal('authModal');
-    }
-
-    function signInWithGoogleDemo() {
-      pendingPhone = '9876543210';
-      document.getElementById('authStepPhone').classList.add('hidden');
-      document.getElementById('authStepProfile').classList.remove('hidden');
-      document.getElementById('authNameInput').value = 'Google User';
-      document.getElementById('authAddressInput').value = currentLocation;
-    }
-
-    function sendOtp() {
-      const phone = document.getElementById('authPhoneInput').value.trim();
-      if (!/^[6-9]\d{9}$/.test(phone)) { setFieldError('authPhoneInput', 'authPhoneError', tx('Please enter a valid 10-digit mobile number.', 'कृपया सही 10 अंकों का मोबाइल नंबर डालें।')); return; }
-      pendingPhone = phone;
-      generatedOtp = String(Math.floor(100000 + Math.random() * 900000));
-      const banner = document.getElementById('demoOtpBanner');
-      banner.textContent = `Demo OTP sent to +91 ${phone}: ${generatedOtp}`;
-      banner.classList.remove('hidden');
-      document.getElementById('authOtpInput').value = '';
-      document.getElementById('authOtpInput').focus();
-    }
-
-    function verifyOtp() {
-      const entered = document.getElementById('authOtpInput').value.trim();
-      if (!generatedOtp) { setFieldError('authOtpInput', 'authOtpError', tx('Please click Send OTP first.', 'कृपया पहले OTP भेजें।')); return; }
-      if (entered !== generatedOtp) { setFieldError('authOtpInput', 'authOtpError', tx('Wrong OTP!', 'गलत OTP!')); return; }
-      document.getElementById('authStepPhone').classList.add('hidden');
-      document.getElementById('authStepProfile').classList.remove('hidden');
-      document.getElementById('authAddressInput').value = currentLocation;
-    }
-
-    function saveUserProfile() {
-      const name = document.getElementById('authNameInput').value.trim();
-      const address = document.getElementById('authAddressInput').value.trim();
-      let ok = true;
-      if (!name) { setFieldError('authNameInput', 'authNameError', 'Name required'); ok = false; }
-      if (!address) { setFieldError('authAddressInput', 'authAddressError', 'Address required'); ok = false; }
-      if (!ok) return;
-      currentUser = { name, phone: pendingPhone, address };
-      currentLocation = address;
-      saveState(); updateBadges(); closeModal('authModal');
-      if (pendingCheckoutAfterAuth) { pendingCheckoutAfterAuth = false; openCartModal(); }
-    }
-
-    function logoutUser() { currentUser = null; saveState(); updateBadges(); closeModal('authModal'); }
-
-    function openLocationModal() {
-      document.getElementById('locationSearchInput').value = currentLocation;
-      renderLocationList(LOCAL_LOCATIONS);
-      openModal('locationModal');
-    }
-
-    function renderLocationList(list) {
-      document.getElementById('locationSuggestions').innerHTML = list.map((loc) =>
-        `<button type="button" onclick="pickLocationSuggestion('${loc.replace(/'/g, "\\'")}')" class="w-full text-left px-3 py-2 rounded-xl bg-slate-50 hover:bg-green-50 border border-slate-200 text-xs font-medium text-slate-700">📍 ${esc(loc)}</button>`
-      ).join('');
-    }
-
-    function pickLocationSuggestion(loc) { currentLocation = loc; saveState(); updateBadges(); closeModal('locationModal'); showToast('Location updated!'); }
-    function handleLocationInput() {
-      const q = document.getElementById('locationSearchInput').value.trim().toLowerCase();
-      const matches = LOCAL_LOCATIONS.filter((l) => l.toLowerCase().includes(q));
-      renderLocationList(matches.length ? matches : LOCAL_LOCATIONS);
-    }
-    function saveLocation() { const val = document.getElementById('locationSearchInput').value.trim(); if (!val) return; currentLocation = val; saveState(); updateBadges(); closeModal('locationModal'); showToast('Location saved!'); }
-    function triggerApkDownload() { window.open(siteSettings.apkUrl || 'https://appdropper.in/transkon-fresh', '_blank', 'noopener,noreferrer'); showToast('Opening Android APK link...'); }
-    function triggerSupportWhatsApp() {
-      window.open(`https://wa.me/${waNumber()}?text=${encodeURIComponent('Hello Transkon Fresh, I need support.')}`, '_blank', 'noopener,noreferrer');
-    }
-
-    function openAdminModal(initialTab = 'products') {
-      document.getElementById('adminLoginError').classList.add('hidden');
-      if (adminLoggedIn) {
-        document.getElementById('adminLoginView').classList.add('hidden');
-        document.getElementById('adminPanelView').classList.remove('hidden');
-        populateSettingsInputs();
-        switchAdminTab(initialTab);
-      } else {
-        document.getElementById('adminLoginView').classList.remove('hidden');
-        document.getElementById('adminPanelView').classList.add('hidden');
-      }
-      openModal('adminModal');
-    }
-
-    function populateSettingsInputs() {
-      document.getElementById('settingStoreName').value = siteSettings.storeName || 'Transkon Fresh';
-      document.getElementById('settingTagline').value = siteSettings.tagline || '';
-      document.getElementById('settingWhatsapp').value = waNumber();
-      document.getElementById('settingDeliveryFee').value = siteSettings.deliveryFee ?? 25;
-      document.getElementById('settingApkUrl').value = siteSettings.apkUrl || '';
-      document.getElementById('settingThemeColor').value = siteSettings.themeColor || '#15803d';
-    }
-
-    function adminLogin() {
-      if (document.getElementById('adminUserInput').value.trim() === 'admin' && document.getElementById('adminPassInput').value.trim() === null) {
-        adminLoggedIn = true;
-        document.getElementById('adminLoginView').classList.add('hidden');
-        document.getElementById('adminPanelView').classList.remove('hidden');
-        populateSettingsInputs();
-        switchAdminTab('products');
-      } else {
-        const err = document.getElementById('adminLoginError');
-        err.textContent = 'Invalid admin credentials!';
-        err.classList.remove('hidden');
-      }
-    }
-
-    function adminLogout() { adminLoggedIn = false; closeModal('adminModal'); }
-
-    function switchAdminTab(tab) {
-      document.getElementById('adminProductsTab').classList.toggle('hidden', tab !== 'products');
-      document.getElementById('adminOrdersTab').classList.toggle('hidden', tab !== 'orders');
-      document.getElementById('adminSettingsTab').classList.toggle('hidden', tab !== 'settings');
-      document.getElementById('tabProductsBtn').className = `px-3.5 py-1.5 rounded-lg text-xs font-bold ${tab === 'products' ? 'bg-green-700 text-white' : 'bg-slate-100 text-slate-700'}`;
-      document.getElementById('tabOrdersBtn').className = `px-3.5 py-1.5 rounded-lg text-xs font-bold ${tab === 'orders' ? 'bg-green-700 text-white' : 'bg-slate-100 text-slate-700'}`;
-      document.getElementById('tabSettingsBtn').className = `px-3.5 py-1.5 rounded-lg text-xs font-bold ${tab === 'settings' ? 'bg-green-700 text-white' : 'bg-slate-100 text-slate-700'}`;
-      if (tab === 'products') renderAdminProducts();
-      if (tab === 'orders') renderAdminOrders();
-    }
-
-    function addAdminProduct() {
-      const name = document.getElementById('newProdName').value.trim();
-      const cat = document.getElementById('newProdCat').value.trim() || 'Daily';
-      const price = Number(document.getElementById('newProdPrice').value || 0);
-      const unit = document.getElementById('newProdUnit').value.trim() || '1 kg';
-      if (!name || price <= 0) { showToast('Enter name and valid price'); return; }
-      const file = document.getElementById('newProdImg').files[0];
-      const pushProd = (imgUrl) => {
-        productsCatalog.unshift({ id: 'p_' + Date.now(), en: name, hi: name, cat, price, unit, emoji: '🥬', inStock: true, img: imgUrl || '' });
-        saveState(); updateBadges(); renderProducts(); renderAdminProducts();
-        document.getElementById('newProdName').value = '';
-        document.getElementById('newProdPrice').value = '';
-        showToast('Product added!');
-      };
-      if (file) { const reader = new FileReader(); reader.onload = () => pushProd(reader.result); reader.readAsDataURL(file); } else pushProd('');
-    }
-
-    function toggleProductStock(id) { const p = byId(id); if (!p) return; p.inStock = p.inStock === false ? true : false; saveState(); renderProducts(); renderAdminProducts(); }
-    function removeAdminProduct(id) { productsCatalog = productsCatalog.filter((x) => x.id !== id); saveState(); updateBadges(); renderProducts(); renderAdminProducts(); }
-
-    function renderAdminProducts() {
-      const q = (document.getElementById('adminProdFilter').value || '').trim().toLowerCase();
-      const list = productsCatalog.filter((p) => !q || p.en.toLowerCase().includes(q) || p.cat.toLowerCase().includes(q));
-      document.getElementById('adminProductsList').innerHTML = list.map((p) => `
-        <div class="bg-white border border-slate-200 rounded-xl px-3.5 py-2.5 flex items-center justify-between gap-2 text-xs">
-          <div class="flex items-center gap-2.5 min-w-0">
-            <span class="text-xl">${p.emoji}</span>
-            <span class="font-bold text-slate-900 truncate">${esc(p.en)}</span>
-            <span class="text-slate-500">(${esc(p.cat)}) • ₹${p.price}/${esc(p.unit)}</span>
-          </div>
-          <div class="flex items-center gap-1.5 shrink-0">
-            <button type="button" onclick="toggleProductStock('${p.id}')" class="px-2.5 py-1 rounded-lg font-bold ${p.inStock === false ? 'bg-amber-100 text-amber-800' : 'bg-emerald-50 text-emerald-700'}">${p.inStock === false ? 'Out of Stock' : 'In Stock'}</button>
-            <button type="button" onclick="removeAdminProduct('${p.id}')" class="px-2.5 py-1 rounded-lg font-bold bg-rose-50 text-rose-600">Remove</button>
-          </div>
-        </div>`).join('');
-    }
-
-    function addManualOrder() {
-      const name = document.getElementById('manualOrderName').value.trim();
-      const phone = document.getElementById('manualOrderPhone').value.trim();
-      const addr = document.getElementById('manualOrderAddr').value.trim();
-      const item = document.getElementById('manualOrderItem').value.trim();
-      const total = Number(document.getElementById('manualOrderTotal').value || 0);
-      const slot = document.getElementById('manualOrderSlot').value;
-      const qty = Math.max(1, Number(document.getElementById('manualOrderQty').value || 1));
-      if (!name || !total) { showToast('Enter customer name and total'); return; }
-      const id = 'TK' + String(Math.floor(100000 + Math.random() * 900000));
-      orders.unshift({ id, createdAt: Date.now(), status: 'Pending', slot, customer: { name, phone, address: addr || currentLocation }, items: [{ name: item || 'Vegetables', qty, price: Math.round(total / qty), available: true }], total });
-      saveState(); updateBadges(); renderAdminOrders();
-      ['manualOrderName', 'manualOrderPhone', 'manualOrderAddr', 'manualOrderItem', 'manualOrderTotal'].forEach((k) => document.getElementById(k).value = '');
-    }
-
-    function clearAllOrders() { orders = []; saveState(); updateBadges(); renderAdminOrders(); }
-    function toggleOrderItemAvailability(orderId, idx) {
-      const order = orders.find((o) => o.id === orderId);
-      if (!order || !order.items[idx]) return;
-      order.items[idx].available = !order.items[idx].available;
-      order.total = order.items.reduce((s, i) => s + (i.available ? i.price * i.qty : 0), 0);
-      saveState(); renderAdminOrders();
-    }
-    function setOrderStatus(orderId, status) { const order = orders.find((o) => o.id === orderId); if (!order) return; order.status = status; saveState(); renderAdminOrders(); }
-    function deleteOrder(orderId) { orders = orders.filter((o) => o.id !== orderId); saveState(); updateBadges(); renderAdminOrders(); }
-
-    function renderAdminOrders() {
-      const q = (document.getElementById('adminOrderSearch').value || '').trim().toLowerCase();
-      const list = orders.filter((o) => !q || o.id.toLowerCase().includes(q) || (o.customer?.name || '').toLowerCase().includes(q));
-      const el = document.getElementById('adminOrdersList');
-      if (!list.length) { el.innerHTML = `<div class="bg-white rounded-xl p-6 text-center text-slate-500 text-xs">No orders found.</div>`; return; }
-      el.innerHTML = list.map((o) => `
-        <div class="bg-white rounded-xl p-4 border border-slate-200 shadow-sm space-y-3">
-          <div class="flex items-start justify-between gap-2">
-            <div>
-              <div class="font-extrabold text-sm text-slate-900">${esc(o.id)}</div>
-              <div class="text-[11px] text-slate-500">${esc(o.status)} • ${new Date(o.createdAt).toLocaleString()}</div>
-              <div class="text-xs text-slate-700 mt-0.5">${esc(o.customer?.name || '')}, ${esc(o.customer?.phone || '')}</div>
-              <div class="text-[11px] text-slate-500">${esc(o.customer?.address || '')}</div>
-            </div>
-            <div class="font-extrabold text-slate-900 text-base">₹${o.total}</div>
-          </div>
-          <div class="space-y-1.5 border-t border-slate-100 pt-2">
-            ${(o.items || []).map((i, idx) => `
-              <div class="flex items-center justify-between text-xs">
-                <span class="${i.available === false ? 'line-through-red' : 'font-medium text-slate-800'}">${esc(i.name)} (${i.qty} kg) ₹${i.price * i.qty}</span>
-                <input type="checkbox" ${i.available === false ? '' : 'checked'} onchange="toggleOrderItemAvailability('${o.id}', ${idx})" class="w-4 h-4 accent-green-700" />
-              </div>`).join('')}
-          </div>
-          <div class="grid grid-cols-2 gap-2 pt-1">
-            <button type="button" onclick="setOrderStatus('${o.id}','Approved')" class="py-2 rounded-lg bg-green-700 text-white text-xs font-bold">Approve</button>
-            <button type="button" onclick="setOrderStatus('${o.id}','Unavailable')" class="py-2 rounded-lg bg-rose-50 text-rose-700 border border-rose-200 text-xs font-bold">Unavailable</button>
-            <a href="tel:${esc(o.customer?.phone || '')}" class="py-2 rounded-lg bg-slate-50 border text-slate-800 text-xs font-bold text-center">📞 Customer ko call</a>
-            <button type="button" onclick="showToast('Voice script: Namaste ${esc(o.customer?.name || '')}, aapka order ${esc(o.id)} ₹${o.total} tayar hai.')" class="py-2 rounded-lg bg-slate-50 border text-rose-600 text-xs font-bold">📢 Voice script</button>
-            <button type="button" onclick="sendOrderWhatsAppBill('${o.id}')" class="py-2 rounded-lg bg-green-700 text-white text-xs font-bold">WhatsApp bill</button>
-            <button type="button" onclick="openOrderInvoicePdf('${o.id}')" class="py-2 rounded-lg bg-slate-50 border text-slate-800 text-xs font-bold">📄 Invoice PDF</button>
-          </div>
-          <div class="flex justify-end">
-            <button type="button" onclick="deleteOrder('${o.id}')" class="text-[11px] font-bold text-rose-600 hover:underline">Delete Order</button>
-          </div>
-        </div>`).join('');
-    }
-
-    function openOrderInvoicePdf(orderId) {
-      const o = orders.find((x) => x.id === orderId);
-      if (!o) return;
-      const fee = Number(siteSettings.deliveryFee || 0);
-      const itemsHtml = (o.items || []).map((i, idx) => {
-        const active = i.available !== false;
-        const line = active ? i.price * i.qty : 0;
-        return `<tr class="border-b border-slate-100 text-xs">
-          <td class="py-2.5 px-2 text-slate-500">${idx + 1}</td>
-          <td class="py-2.5 px-2 font-semibold ${active ? 'text-slate-900' : 'line-through-red'}">${esc(i.name)}</td>
-          <td class="py-2.5 px-2 text-slate-600">${esc(i.unit || '1 kg')}</td>
-          <td class="py-2.5 px-2 text-center font-bold">${i.qty}</td>
-          <td class="py-2.5 px-2 text-right">₹${i.price}</td>
-          <td class="py-2.5 px-2 text-right font-bold">₹${line}</td>
-        </tr>`;
-      }).join('');
-      const subtotal = (o.items || []).reduce((s, i) => s + (i.available !== false ? i.price * i.qty : 0), 0);
-      document.getElementById('invoiceSheetContent').innerHTML = `
-        <div class="bg-white rounded-2xl border border-emerald-200 overflow-hidden shadow-sm">
-          <div class="bg-gradient-to-r from-green-800 via-green-700 to-emerald-600 text-white p-6 flex flex-wrap items-center justify-between gap-4">
-            <div class="flex items-center gap-3">
-              <div class="w-12 h-12 rounded-xl bg-white/15 flex items-center justify-center">
-                <svg viewBox="0 0 36 36" class="w-8 h-8" fill="none" aria-hidden="true">
-                  <path d="M27 8C17 8 9 14 9 25c0 1.6.8 2.8 2 3.2 3.5-5.2 8.2-10 14.5-13.6-4.3 4.8-7.8 9.6-10.5 15.6 8.2-.4 16.8-6.8 18.4-18 .5-3-.8-4.2-6.4-4.2Z" fill="#bbf7d0"/>
-                </svg>
-              </div>
-              <div>
-                <div class="text-xl font-extrabold italic tracking-tight">${esc(siteSettings.storeName || 'Transkon Fresh')}</div>
-                <div class="text-xs text-emerald-100 font-medium">${esc(SITE_MOTTO)}</div>
-              </div>
-            </div>
-            <div class="text-right text-xs">
-              <div class="uppercase tracking-wider text-emerald-200 font-bold">Invoice</div>
-              <div class="text-base font-extrabold">#${esc(o.id)}</div>
-              <div class="text-emerald-100">${new Date(o.createdAt).toLocaleString()}</div>
-            </div>
-          </div>
-          <div class="p-6 space-y-5">
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs bg-emerald-50/60 border border-emerald-100 rounded-xl p-4">
-              <div>
-                <div class="font-extrabold text-green-900 uppercase tracking-wide mb-1">Billed To</div>
-                <div class="font-bold text-slate-900 text-sm">${esc(o.customer?.name || 'Customer')}</div>
-                <div class="text-slate-600">Phone: ${esc(o.customer?.phone || '-')}</div>
-                <div class="text-slate-600">Address: ${esc(o.customer?.address || '-')}</div>
-              </div>
-              <div class="sm:text-right">
-                <div class="font-extrabold text-green-900 uppercase tracking-wide mb-1">Order Details</div>
-                <div class="text-slate-700">Status: <span class="font-bold text-green-800">${esc(o.status)}</span></div>
-                <div class="text-slate-700">Slot: ${esc(o.slot || 'Standard')}</div>
-                <div class="text-slate-700">Order WhatsApp: +${waNumber()}</div>
-              </div>
-            </div>
-            <div class="overflow-x-auto">
-              <table class="w-full text-left border-collapse">
-                <thead>
-                  <tr class="border-b-2 border-green-700 text-[11px] uppercase text-slate-500">
-                    <th class="py-2 px-2">#</th>
-                    <th class="py-2 px-2">Item</th>
-                    <th class="py-2 px-2">Unit</th>
-                    <th class="py-2 px-2 text-center">Qty</th>
-                    <th class="py-2 px-2 text-right">Rate</th>
-                    <th class="py-2 px-2 text-right">Amount</th>
-                  </tr>
-                </thead>
-                <tbody>${itemsHtml}</tbody>
-              </table>
-            </div>
-            <div class="flex justify-end">
-              <div class="w-full sm:w-64 space-y-1.5 text-xs">
-                <div class="flex justify-between text-slate-600"><span>Subtotal</span><span>₹${subtotal}</span></div>
-                <div class="flex justify-between text-slate-600"><span>Delivery Fee</span><span>₹${fee}</span></div>
-                <div class="flex justify-between text-base font-extrabold text-green-900 border-t border-slate-200 pt-2"><span>Grand Total</span><span>₹${o.total}</span></div>
-              </div>
-            </div>
-            <div class="border-t border-dashed border-slate-300 pt-4 flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-500">
-              <span>Thank you for choosing ${esc(siteSettings.storeName || 'Transkon Fresh')} — ${esc(SITE_MOTTO)}</span>
-              <span class="font-semibold text-green-800">100% Fresh Guarantee</span>
-            </div>
-          </div>
-        </div>`;
-      openModal('invoiceModal');
-    }
-
-    function printInvoicePdf() {
-      const sheet = document.getElementById('invoiceSheetContent');
-      if (!sheet) return;
-      const win = window.open('', '_blank', 'width=820,height=920');
-      if (!win) { window.print(); return; }
-      win.document.write(`<!DOCTYPE html><html><head><title>Transkon Fresh Invoice</title>
-        <script src="https://cdn.tailwindcss.com"><\/script>
-        <style>body{font-family:Inter,system-ui,sans-serif;padding:24px;background:#fff}@media print{body{padding:0}}</style>
-        </head><body>${sheet.innerHTML}<script>window.onload=()=>setTimeout(()=>window.print(),250)<\/script></body></html>`);
-      win.document.close();
-    }
-
-    function sendOrderWhatsAppBill(orderId) {
-      const o = orders.find((x) => x.id === orderId);
-      if (!o) return;
-      const text = encodeURIComponent(`Order ${o.id} Total: ₹${o.total}`);
-      window.open(`https://wa.me/${waNumber()}?text=${text}`, '_blank', 'noopener,noreferrer');
-    }
-
-    function saveSiteSettings() {
-      siteSettings.storeName = document.getElementById('settingStoreName').value.trim() || 'Transkon Fresh';
-      siteSettings.tagline = document.getElementById('settingTagline').value.trim();
-      
-      siteSettings.deliveryFee = Number(document.getElementById('settingDeliveryFee').value || 0);
-      siteSettings.apkUrl = document.getElementById('settingApkUrl').value.trim();
-      siteSettings.themeColor = document.getElementById('settingThemeColor').value || '#15803d';
-      saveState(); updateBadges(); showToast('Settings saved. WhatsApp: ' + waNumber());
-    }
-
-    function resetCatalog60() { productsCatalog = build60Catalog(); saveState(); updateBadges(); renderProducts(); renderAdminProducts(); showToast('60-item catalog restored!'); }
-    function factoryResetSite() { Object.values(STORAGE_KEYS).forEach((k) => localStorage.removeItem(k)); location.reload(); }
-
-    window.addEventListener('resize', ensureMobileDockVisible);
-    window.addEventListener('scroll', handleScrollDockVisibility, { passive: true });
-    window.addEventListener('touchend', () => setTimeout(ensureMobileDockVisible, 160), { passive: true });
-    window.addEventListener('orientationchange', ensureMobileDockVisible);
-    setInterval(ensureMobileDockVisible, 1200);
-
-    initCartSheetSlide();
-    ensureMobileDockVisible();
-    applyLanguage();
-    toggleSearchPlaceholder();
-    updateBadges();
-  </script>
-<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
-<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
-<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
-<script src="cloud.js"></script>
 </body>
 </html>
+

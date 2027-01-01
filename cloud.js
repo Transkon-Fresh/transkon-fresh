@@ -878,3 +878,33 @@ switchAdminTab = (t) => { setOrderLock(true); switchLocked(t); };
     } catch (e) { console.error(e); } // the plain invoice stays if this fails
   };
 })();
+
+// ===== Google sign-in: retry when the profile read is refused right after login =====
+(() => {
+  const readProfile = async (user) => {
+    for (let n = 1; ; n++) {
+      try {
+        await user.getIdToken(n > 1);
+        return (await db.doc('users/' + user.uid).get()).data()?.profile;
+      } catch (e) {
+        if (n === 3) throw e;
+        await new Promise((r) => setTimeout(r, 1200 * n));
+      }
+    }
+  };
+  signInWithGoogleDemo = async () => {
+    let user;
+    try { ({ user } = await auth.signInWithPopup(new firebase.auth.GoogleAuthProvider())); }
+    catch (e) { return showToast('Google sign-in: ' + (e.code || e.message)); }
+    try {
+      const saved = await readProfile(user);
+      currentUser = saved || { name: user.displayName || '', email: user.email, photo: user.photoURL || '', phone: '', address: '' };
+      currentLocation = '';
+      if (complete()) put({}); else saveProfile();
+      openAuthModal();
+      track('login', 'google');
+    } catch (e) {
+      showToast((lang === 'hi' ? 'प्रोफ़ाइल नहीं खुली, दोबारा लॉगिन करें: ' : 'Could not open your profile, please sign in again: ') + (e.code || e.message));
+    }
+  };
+})();

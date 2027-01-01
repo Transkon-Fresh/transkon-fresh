@@ -199,8 +199,7 @@ watchOrders();
 // Full-width bottom bar, and no doubled search hint
 document.head.insertAdjacentHTML('beforeend', `<style>
   @media (max-width: 767px) { #mobileBottomDock { left: 0 !important; right: 0 !important; width: 100% !important; max-width: none !important; } }
-  #searchInput::placeholder { color: #64748b !important; opacity: 1 !important; }
-  #searchAnimPlaceholder { display:none !important; }
+  #searchInput::placeholder { color: transparent; }
 </style>`);
 
 // Admin: mark single items unavailable
@@ -414,6 +413,9 @@ cats.onclick = (e) => {
   if (c) { selectedCategory = c.dataset.c; renderCategories(); renderProducts(); $('categoryChips').scrollIntoView(); }
 };
 document.querySelectorAll('[onclick="focusSearch()"]').forEach((b) => { if (/Categor|श्रेणि/.test(b.textContent)) { b.removeAttribute('onclick'); b.onclick = openCategories; } });
+const mobileCategoriesBtn = $('mobileCategoriesBtn');
+if (mobileCategoriesBtn) mobileCategoriesBtn.onclick = openCategories;
+window.openCategories = openCategories;
 
 // ===== Full profile and dashboard =====
 const PERSONAL = [['first', 'First Name*'], ['last', 'Last Name*'], ['phone', 'Mobile Number*', 'tel'], ['email', 'Email Address*', 'email'], ['dob', 'Date of Birth', 'date'], ['gender', 'Gender', ['', 'Male', 'Female', 'Other']]];
@@ -425,12 +427,12 @@ const read = (list, pre) => Object.fromEntries(list.map(([k]) => [k, $(pre + k).
 const badPersonal = (d) => (!d.first || !d.last ? 'Naam bharein' : !/^[6-9]\d{9}$/.test(d.phone) ? 'Sahi mobile number bharein' : !/^\S+@\S+\.\S+$/.test(d.email) ? 'Sahi email bharein' : '');
 const badAddress = (d) => (!d.name || !d.house || !d.area || !d.city || !d.district || !d.state || !d.country ? 'Address ke * wale khane bharein' : !/^[6-9]\d{9}$/.test(d.phone) ? 'Sahi mobile number bharein' : !/^\d{6}$/.test(d.pin) ? '6 ank ka PIN bharein' : '');
 const line = (a) => [a.house, a.area, a.landmark, a.city, a.district, a.state, a.country, a.pin].filter(Boolean).join(', ');
-const complete = () => currentUser?.first && currentUser.addresses?.length;
+const complete = () => !!(currentUser?.first && currentUser?.last && /^[6-9]\d{9}$/.test(currentUser?.phone || '') && /^\S+@\S+\.\S+$/.test(currentUser?.email || '') && currentUser?.addresses?.some((a) => !badAddress(a)));
 const put = (changes) => {
   currentUser = { ...currentUser, ...changes };
   if (currentUser.first) currentUser.name = `${currentUser.first} ${currentUser.last}`;
   const a = currentUser.addresses?.find((x) => x.def) || currentUser.addresses?.[0];
-  currentUser.address = a ? line(a) : ''; currentLocation = a ? `${a.city} ${a.pin}` : '';
+  currentUser.address = a ? line(a) : '';
   saveProfile();
 };
 const page = (title, body, back = true) => {
@@ -543,7 +545,7 @@ if (wa) {
   b.type = 'button'; b.className = 'mt-1 block text-xs font-bold text-amber-700';
   const set = (locked) => { wa.disabled = wa.readOnly = locked; siteSettings.whatsappLocked = locked; b.textContent = locked ? '🔒 Locked (tap to unlock)' : '🔓 Unlocked (tap to lock)'; };
   b.onclick = () => set(!wa.disabled);
-  (wa.parentElement.classList.contains('flex') ? wa.parentElement : wa).after(b); set(true);
+  wa.insertAdjacentElement('afterend', b); b.style.display = 'block'; b.style.visibility = 'visible'; set(true);
   const save2 = saveSiteSettings;
   saveSiteSettings = () => {
     const number = wa.value.replace(/\D/g, '');
@@ -583,26 +585,32 @@ handleLocationInput = () => {
   if (q.length < 3) return showPlaces([]);
   typing = setTimeout(async () => {
     try {
-      const found = await geo(`api/?limit=6&lat=24.65&lon=84.43&q=${encodeURIComponent(q)}`);
-      if (q === $('locationSearchInput').value.trim()) showPlaces(found.map((f) => placeName(f.properties)));
+      const found = await geo(`api/?limit=8&q=${encodeURIComponent(q)}`);
+      if (q === $('locationSearchInput').value.trim()) { const names = [...new Set(found.map((f) => placeName(f.properties)).filter(Boolean))]; showPlaces(names); if (!names.length) $('locationSuggestions').innerHTML = '<div class="text-xs text-slate-500 px-2 py-3">No matching places. Try area, city or PIN code.</div>'; }
     } catch (_) { showPlaces([]); }
   }, 400);
 };
-openLocationModal = () => { $('locationSearchInput').value = ''; showPlaces([]); openModal('locationModal'); };
+openLocationModal = () => { $('locationSearchInput').value = ''; showPlaces([]); openModal('locationModal'); setTimeout(() => $('locationSearchInput')?.focus(), 120); };
 if (!sessionStorage.getItem('tf_loc_asked')) { sessionStorage.setItem('tf_loc_asked', '1'); openLocationModal(); }
 
 // ===== Admin: clear all orders from the database =====
 clearAllOrders = async () => {
-  if (!adminLoggedIn || !adminOrders.length) return showToast('Koi order nahi hai');
-  if (prompt(`${adminOrders.length} orders hamesha ke liye delete honge. Pakka karne ke liye CLEAR likhein`) !== 'CLEAR') return;
+  if (!adminLoggedIn) return showToast('Admin login required');
+  if (!confirm('Are you sure you want to permanently delete ALL orders? This cannot be undone.')) return;
   try {
-    const list = [...adminOrders];
-    for (let i = 0; i < list.length; i += 400) {
+    const snap = await db.collection('orders').get();
+    const docs = snap.docs;
+    for (let i = 0; i < docs.length; i += 400) {
       const batch = db.batch();
-      list.slice(i, i + 400).forEach((o) => batch.delete(db.collection('orders').doc(o._id)));
+      docs.slice(i, i + 400).forEach((d) => batch.delete(d.ref));
       await batch.commit();
     }
-    showToast('Saare orders delete ho gaye');
+    adminOrders = [];
+    orders = [];
+    saveState(true);
+    updateBadges();
+    renderAdminOrders();
+    showToast(docs.length ? `${docs.length} orders deleted` : 'No orders to delete');
   } catch (e) { fail(e); }
 };
 
@@ -849,69 +857,3 @@ $('adminOrdersTab').addEventListener('click', (e) => {
 }, true);
 const switchLocked = switchAdminTab;
 switchAdminTab = (t) => { setOrderLock(true); switchLocked(t); };
-
-
-// ===== Final mobile UX and admin controls patch =====
-(function transkonFinalUiPatch(){
-  const search = $('searchInput');
-  if (search) {
-    search.placeholder = lang === 'hi' ? 'आलू, भिंडी, पालक, टमाटर खोजें...' : 'Search aloo, bhindi, palak, tomato...';
-    const hint = $('searchAnimPlaceholder'); if (hint) hint.remove();
-    search.onfocus = () => {}; search.onblur = () => {};
-    search.oninput = () => renderProducts();
-  }
-  window.openCategoriesPanel = () => {
-    const section = $('catalogSection'), chips = $('categoryChips');
-    if (typeof renderCategories === 'function') renderCategories();
-    section?.scrollIntoView({behavior:'smooth', block:'start'});
-    chips?.focus?.({preventScroll:true});
-  };
-  const categoryDock = document.querySelector('#mobileBottomDock button:nth-child(2)');
-  if (categoryDock) categoryDock.onclick = window.openCategoriesPanel;
-
-  // Keep admin login clear: Firebase uses the admin account email as username.
-  const loginView = $('adminLoginView'), email = $('adminUserInput'), pass = $('adminPassInput');
-  if (email) { email.type = 'email'; email.autocomplete = 'username'; email.placeholder = 'Admin email address'; }
-  if (pass) {
-    pass.autocomplete = 'current-password';
-    const oldEye = [...loginView.querySelectorAll('button')].find(b => /show password|hide password/i.test(b.textContent));
-    if (oldEye) oldEye.remove();
-    const wrap = document.createElement('div'); wrap.className = 'tf-admin-password-wrap';
-    pass.parentNode.insertBefore(wrap, pass); wrap.appendChild(pass);
-    const eyeBtn = document.createElement('button'); eyeBtn.type='button'; eyeBtn.className='tf-admin-eye'; eyeBtn.setAttribute('aria-label','Show password'); eyeBtn.textContent='👁';
-    eyeBtn.onclick = () => { const show = pass.type === 'password'; pass.type = show ? 'text' : 'password'; eyeBtn.textContent = show ? '🙈' : '👁'; eyeBtn.setAttribute('aria-label', show ? 'Hide password' : 'Show password'); };
-    wrap.appendChild(eyeBtn);
-  }
-  if (loginView && !loginView.querySelector('[data-forgot-username]')) {
-    const help = document.createElement('div'); help.className='flex flex-col gap-2 pt-1 text-center';
-    help.innerHTML = '<button type="button" data-forgot-username class="text-xs font-bold text-slate-600 underline">Forgot username?</button><p class="text-[11px] text-slate-500" data-username-help hidden>Admin username is the email address registered in Firebase Authentication. Ask the project owner to confirm it; it cannot be recovered by this public page.</p>';
-    const forgotPass = [...loginView.querySelectorAll('button')].find(b => /forgot password/i.test(b.textContent));
-    (forgotPass || loginView.lastElementChild).after(help);
-    help.querySelector('[data-forgot-username]').onclick = () => { const p=help.querySelector('[data-username-help]'); p.hidden=!p.hidden; };
-  }
-
-  // WhatsApp contact number: visibly unlock, edit, then save through the existing settings action.
-  const wa = $('settingWhatsapp');
-  if (wa && !wa.dataset.finalLockUi) {
-    wa.dataset.finalLockUi = '1'; wa.disabled = true; wa.readOnly = true;
-    let toggle = $('tfWhatsappEditToggle');
-    if (!toggle) { toggle=document.createElement('button'); toggle.id='tfWhatsappEditToggle'; toggle.type='button'; toggle.className='mt-2 inline-flex items-center px-3 py-2 rounded-lg border text-xs font-bold text-amber-800 bg-amber-50'; wa.insertAdjacentElement('afterend',toggle); }
-    const renderLock = () => { const locked=wa.disabled; toggle.textContent=locked?'🔒 Locked — tap to edit':'🔓 Editing enabled — tap to lock'; wa.style.opacity=locked?'.7':'1'; };
-    toggle.onclick = () => { const unlock=wa.disabled; wa.disabled=!unlock; wa.readOnly=!unlock; renderLock(); if(unlock) wa.focus(); };
-    renderLock();
-    const previousSave = saveSiteSettings;
-    saveSiteSettings = () => {
-      if (!wa.disabled) {
-        const number=wa.value.replace(/\D/g,'');
-        if (number.length < 10 || number.length > 15) return showToast('Enter a valid WhatsApp number with country code');
-        siteSettings.whatsapp=number;
-      }
-      previousSave(); wa.disabled=true; wa.readOnly=true; renderLock();
-      if (typeof pushCloudSnapshot==='function') pushCloudSnapshot();
-    };
-  }
-
-  // Give the admin panel a clear mobile-first layout without changing existing tab logic.
-  const adminModal=$('adminModal');
-  if (adminModal) adminModal.classList.add('tf-admin-refreshed');
-})();

@@ -857,3 +857,131 @@ $('adminOrdersTab').addEventListener('click', (e) => {
 }, true);
 const switchLocked = switchAdminTab;
 switchAdminTab = (t) => { setOrderLock(true); switchLocked(t); };
+
+// ===== UI refinement: categories, search, and complete admin controls =====
+(() => {
+  const style = document.createElement('style');
+  style.textContent = `
+    #categoryChips { display:flex; gap:10px; align-items:center; padding:10px 2px 14px; margin:0 0 4px; overflow-x:auto; scrollbar-width:thin; }
+    #categoryChips button { flex:0 0 auto; min-height:40px; padding:9px 17px; border-radius:12px; font-size:12px; letter-spacing:.01em; box-shadow:0 1px 3px rgba(15,23,42,.06); transition:all .18s ease; }
+    #categoryChips button:focus-visible { outline:3px solid rgba(34,197,94,.3); outline-offset:2px; }
+    #searchAnimPlaceholder { display:none !important; }
+    #searchInput::placeholder { color:#64748b !important; opacity:1; }
+    #adminModal > div { border-radius:22px; }
+    #adminModal h3 { letter-spacing:-.02em; }
+    #adminLoginView { padding:28px 24px; }
+    #adminLoginView input { min-height:46px; background:#f8fafc; }
+    #adminLoginView button[onclick="adminLogin()"] { min-height:46px; box-shadow:0 5px 14px rgba(21,128,61,.18); }
+    #adminPanelView > div:first-child { padding:12px 16px; gap:8px; }
+    #adminPanelView > div:first-child button { min-height:38px; padding-left:14px; padding-right:14px; }
+    #adminProductsTab, #adminOrdersTab, #adminSettingsTab { background:#f1f5f9; }
+    #adminProductsTab > div:first-child, #adminOrdersTab > div:first-child, #adminSettingsTab > div:first-child { border-radius:16px; box-shadow:0 2px 8px rgba(15,23,42,.04); }
+    #adminProductsList > div, #adminOrdersList > div { border-radius:14px; box-shadow:0 2px 8px rgba(15,23,42,.04); }
+    #adminSettingsTab input:not([type=color]) { min-height:42px; background:#fff; }
+    #adminSettingsTab label { font-size:12px; }
+    #adminSettingsTab .tf-admin-settings-grid { max-width:none; }
+    .tf-admin-login-links { display:flex; justify-content:space-between; gap:12px; padding-top:4px; }
+    .tf-admin-login-links button { color:#15803d; font-size:12px; font-weight:700; text-decoration:underline; text-underline-offset:3px; }
+    @media(max-width:640px) {
+      #adminModal { align-items:flex-end !important; padding:0 !important; }
+      #adminModal > div { width:100%; max-width:none; max-height:96dvh; border-radius:22px 22px 0 0; }
+      #adminPanelView > div:first-child { overflow-x:auto; flex-wrap:nowrap; }
+      #adminPanelView > div:first-child button { white-space:nowrap; }
+      #adminLoginView { padding:24px 20px; }
+    }
+  `;
+  document.head.appendChild(style);
+
+  // Replace the animated, sometimes duplicated hint with one stable helpful hint.
+  const search = $('searchInput');
+  const animatedHint = $('searchAnimPlaceholder');
+  if (animatedHint) animatedHint.remove();
+  if (search) {
+    search.placeholder = lang === 'hi' ? 'आलू, भिंडी, पालक, टमाटर खोजें...' : 'Search vegetables, e.g. potato, tomato, onion...';
+    search.addEventListener('focus', () => search.classList.add('ring-2', 'ring-green-200'));
+    search.addEventListener('blur', () => search.classList.remove('ring-2', 'ring-green-200'));
+  }
+
+  // Admin username is the Firebase email. Keep both recovery actions visible.
+  $('adminUserInput').type = 'email';
+  $('adminUserInput').placeholder = 'Admin email address';
+  const pass = $('adminPassInput');
+  if (pass) {
+    pass.classList.add('pr-16');
+    const oldEyes = [...$('adminLoginView').querySelectorAll('button')].filter(b => /Show password|Hide password/.test(b.textContent));
+    oldEyes.forEach(b => b.remove());
+    const eyeBtn = document.createElement('button');
+    eyeBtn.type = 'button'; eyeBtn.setAttribute('aria-label', 'Show password');
+    eyeBtn.textContent = '👁';
+    eyeBtn.className = 'absolute right-3 top-1/2 -translate-y-1/2 text-lg text-slate-500';
+    const wrap = document.createElement('div'); wrap.className = 'relative';
+    pass.parentNode.insertBefore(wrap, pass); wrap.appendChild(pass); wrap.appendChild(eyeBtn);
+    eyeBtn.onclick = () => {
+      const show = pass.type === 'password'; pass.type = show ? 'text' : 'password';
+      eyeBtn.textContent = show ? '🙈' : '👁'; eyeBtn.setAttribute('aria-label', show ? 'Hide password' : 'Show password');
+    };
+  }
+  let links = $('adminLoginView').querySelector('.tf-admin-login-links');
+  if (!links) {
+    links = document.createElement('div'); links.className = 'tf-admin-login-links';
+    const userHelp = document.createElement('button'); userHelp.type = 'button'; userHelp.textContent = 'Forgot username?';
+    userHelp.onclick = () => showToast('Admin username is the registered Firebase email address. Contact the site owner if you do not know it.');
+    const passHelp = document.createElement('button'); passHelp.type = 'button'; passHelp.textContent = 'Forgot password?';
+    passHelp.onclick = () => {
+      const email = $('adminUserInput').value.trim();
+      if (!email) return showToast('Enter your registered admin email first.');
+      auth.sendPasswordResetEmail(email).then(() => showToast('Password reset link sent. Please check your inbox and spam folder.')).catch(authFail);
+    };
+    links.append(userHelp, passHelp); $('adminLoginView').appendChild(links);
+  }
+
+  // Admin mobile / WhatsApp number is directly editable in Settings.
+  const wa = $('settingWhatsapp');
+  if (wa) {
+    wa.closest('div')?.querySelector('label') && (wa.closest('div').querySelector('label').textContent = 'Admin Mobile / WhatsApp Number');
+    wa.disabled = false; wa.readOnly = false;
+    wa.classList.remove('bg-slate-100', 'text-slate-600', 'cursor-not-allowed');
+    wa.classList.add('bg-white');
+    const lockBtn = wa.parentElement.querySelector('button'); if (lockBtn) lockBtn.remove();
+  }
+  // Save the mobile number together with the other store settings.
+  const saveBase = saveSiteSettings;
+  saveSiteSettings = () => {
+    const number = $('settingWhatsapp')?.value.replace(/\D/g, '') || '';
+    if (number && number.length < 10) return showToast('Enter a valid admin mobile / WhatsApp number.');
+    siteSettings.whatsapp = number;
+    saveBase();
+    if (wa) { wa.disabled = false; wa.readOnly = false; }
+    ['settingStoreName', 'settingTagline', 'settingDeliveryFee', 'settingApkUrl', 'settingThemeColor', 'settingStoreAddress'].forEach(id => { const input = $(id); if (input) input.disabled = false; });
+    $('adminSettingsTab').querySelectorAll('button').forEach(b => { if (/Locked|Unlocked/.test(b.textContent)) b.remove(); });
+  };
+
+  // Remove the accidental order lock: an authenticated admin can manage all orders.
+  const orderTab = $('adminOrdersTab');
+  if (orderTab) {
+    orderTab.querySelectorAll('button').forEach(b => { if (/Orders Locked|Orders Unlocked/.test(b.textContent)) b.remove(); });
+    orderTab.onclick = null;
+    orderTab.addEventListener('click', e => e.stopPropagation());
+  }
+  if (typeof setOrderLock === 'function') setOrderLock(false);
+  switchAdminTab = (tab) => {
+    board?.classList.add('hidden');
+    ['adminProductsTab', 'adminOrdersTab', 'adminSettingsTab'].forEach(id => $(id).classList.toggle('hidden', id !== `admin${tab[0].toUpperCase()}${tab.slice(1)}Tab`));
+    ['Products', 'Orders', 'Settings'].forEach(name => {
+      const key = name === 'Orders' ? 'Orders' : name;
+      const id = name === 'Products' ? 'tabProductsBtn' : name === 'Orders' ? 'tabOrdersBtn' : 'tabSettingsBtn';
+      const active = tab === name.toLowerCase();
+      $(id).className = `px-3.5 py-1.5 rounded-lg text-xs font-bold ${active ? 'bg-green-700 text-white' : 'bg-slate-100 text-slate-700'}`;
+    });
+    if (tab === 'products') renderAdminProducts();
+    if (tab === 'orders') renderAdminOrders();
+    if (tab === 'settings') populateSettingsInputs();
+  };
+
+  // Settings remain editable whenever opened; remove legacy per-field lock buttons.
+  ['settingStoreName', 'settingTagline', 'settingDeliveryFee', 'settingApkUrl', 'settingThemeColor', 'settingStoreAddress'].forEach(id => {
+    const input = $(id); if (!input) return; input.disabled = false;
+    input.parentElement?.querySelectorAll('button').forEach(b => b.remove());
+  });
+  toggleSearchPlaceholder();
+})();

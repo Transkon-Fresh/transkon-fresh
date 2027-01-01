@@ -413,6 +413,9 @@ cats.onclick = (e) => {
   if (c) { selectedCategory = c.dataset.c; renderCategories(); renderProducts(); $('categoryChips').scrollIntoView(); }
 };
 document.querySelectorAll('[onclick="focusSearch()"]').forEach((b) => { if (/Categor|श्रेणि/.test(b.textContent)) { b.removeAttribute('onclick'); b.onclick = openCategories; } });
+const mobileCategoriesBtn = $('mobileCategoriesBtn');
+if (mobileCategoriesBtn) mobileCategoriesBtn.onclick = openCategories;
+window.openCategories = openCategories;
 
 // ===== Full profile and dashboard =====
 const PERSONAL = [['first', 'First Name*'], ['last', 'Last Name*'], ['phone', 'Mobile Number*', 'tel'], ['email', 'Email Address*', 'email'], ['dob', 'Date of Birth', 'date'], ['gender', 'Gender', ['', 'Male', 'Female', 'Other']]];
@@ -424,12 +427,12 @@ const read = (list, pre) => Object.fromEntries(list.map(([k]) => [k, $(pre + k).
 const badPersonal = (d) => (!d.first || !d.last ? 'Naam bharein' : !/^[6-9]\d{9}$/.test(d.phone) ? 'Sahi mobile number bharein' : !/^\S+@\S+\.\S+$/.test(d.email) ? 'Sahi email bharein' : '');
 const badAddress = (d) => (!d.name || !d.house || !d.area || !d.city || !d.district || !d.state || !d.country ? 'Address ke * wale khane bharein' : !/^[6-9]\d{9}$/.test(d.phone) ? 'Sahi mobile number bharein' : !/^\d{6}$/.test(d.pin) ? '6 ank ka PIN bharein' : '');
 const line = (a) => [a.house, a.area, a.landmark, a.city, a.district, a.state, a.country, a.pin].filter(Boolean).join(', ');
-const complete = () => currentUser?.first && currentUser.addresses?.length;
+const complete = () => !!(currentUser?.first && currentUser?.last && /^[6-9]\d{9}$/.test(currentUser?.phone || '') && /^\S+@\S+\.\S+$/.test(currentUser?.email || '') && currentUser?.addresses?.some((a) => !badAddress(a)));
 const put = (changes) => {
   currentUser = { ...currentUser, ...changes };
   if (currentUser.first) currentUser.name = `${currentUser.first} ${currentUser.last}`;
   const a = currentUser.addresses?.find((x) => x.def) || currentUser.addresses?.[0];
-  currentUser.address = a ? line(a) : ''; currentLocation = a ? `${a.city} ${a.pin}` : '';
+  currentUser.address = a ? line(a) : '';
   saveProfile();
 };
 const page = (title, body, back = true) => {
@@ -542,7 +545,7 @@ if (wa) {
   b.type = 'button'; b.className = 'mt-1 block text-xs font-bold text-amber-700';
   const set = (locked) => { wa.disabled = wa.readOnly = locked; siteSettings.whatsappLocked = locked; b.textContent = locked ? '🔒 Locked (tap to unlock)' : '🔓 Unlocked (tap to lock)'; };
   b.onclick = () => set(!wa.disabled);
-  (wa.parentElement.classList.contains('flex') ? wa.parentElement : wa).after(b); set(true);
+  wa.insertAdjacentElement('afterend', b); b.style.display = 'block'; b.style.visibility = 'visible'; set(true);
   const save2 = saveSiteSettings;
   saveSiteSettings = () => {
     const number = wa.value.replace(/\D/g, '');
@@ -582,26 +585,32 @@ handleLocationInput = () => {
   if (q.length < 3) return showPlaces([]);
   typing = setTimeout(async () => {
     try {
-      const found = await geo(`api/?limit=6&lat=24.65&lon=84.43&q=${encodeURIComponent(q)}`);
-      if (q === $('locationSearchInput').value.trim()) showPlaces(found.map((f) => placeName(f.properties)));
+      const found = await geo(`api/?limit=8&q=${encodeURIComponent(q)}`);
+      if (q === $('locationSearchInput').value.trim()) { const names = [...new Set(found.map((f) => placeName(f.properties)).filter(Boolean))]; showPlaces(names); if (!names.length) $('locationSuggestions').innerHTML = '<div class="text-xs text-slate-500 px-2 py-3">No matching places. Try area, city or PIN code.</div>'; }
     } catch (_) { showPlaces([]); }
   }, 400);
 };
-openLocationModal = () => { $('locationSearchInput').value = ''; showPlaces([]); openModal('locationModal'); };
+openLocationModal = () => { $('locationSearchInput').value = ''; showPlaces([]); openModal('locationModal'); setTimeout(() => $('locationSearchInput')?.focus(), 120); };
 if (!sessionStorage.getItem('tf_loc_asked')) { sessionStorage.setItem('tf_loc_asked', '1'); openLocationModal(); }
 
 // ===== Admin: clear all orders from the database =====
 clearAllOrders = async () => {
-  if (!adminLoggedIn || !adminOrders.length) return showToast('Koi order nahi hai');
-  if (prompt(`${adminOrders.length} orders hamesha ke liye delete honge. Pakka karne ke liye CLEAR likhein`) !== 'CLEAR') return;
+  if (!adminLoggedIn) return showToast('Admin login required');
+  if (!confirm('Are you sure you want to permanently delete ALL orders? This cannot be undone.')) return;
   try {
-    const list = [...adminOrders];
-    for (let i = 0; i < list.length; i += 400) {
+    const snap = await db.collection('orders').get();
+    const docs = snap.docs;
+    for (let i = 0; i < docs.length; i += 400) {
       const batch = db.batch();
-      list.slice(i, i + 400).forEach((o) => batch.delete(db.collection('orders').doc(o._id)));
+      docs.slice(i, i + 400).forEach((d) => batch.delete(d.ref));
       await batch.commit();
     }
-    showToast('Saare orders delete ho gaye');
+    adminOrders = [];
+    orders = [];
+    saveState(true);
+    updateBadges();
+    renderAdminOrders();
+    showToast(docs.length ? `${docs.length} orders deleted` : 'No orders to delete');
   } catch (e) { fail(e); }
 };
 

@@ -791,7 +791,7 @@ const switchOld = switchAdminTab;
 switchAdminTab = (t) => { board.classList.add('hidden'); switchOld(t); };
 let report = [];
 const box = (title, rows) => `<div class="bg-white border rounded-xl p-3"><div class="font-extrabold mb-1">${title}</div>${rows.map(([k, v]) => `<div class="flex justify-between gap-2 border-b py-1"><span>${esc(k)}</span><b>${esc(v)}</b></div>`).join('') || 'No data'}</div>`;
-const top = (list, key) => Object.entries(list.reduce((m, x) => { const k = key(x) || 'Unknown'; m[k] = (m[k] || 0) + 1; return m; }, {})).sort((a, b) => b[1] - a[1]).slice(0, 10);
+const rankBy = (list, key) => Object.entries(list.reduce((m, x) => { const k = key(x) || 'Unknown'; m[k] = (m[k] || 0) + 1; return m; }, {})).sort((a, b) => b[1] - a[1]).slice(0, 10);
 const showBoard = async (days = 1) => {
   ['adminProductsTab', 'adminOrdersTab', 'adminSettingsTab'].forEach((i) => $(i).classList.add('hidden'));
   board.classList.remove('hidden'); board.innerHTML = 'Loading...';
@@ -810,13 +810,13 @@ const showBoard = async (days = 1) => {
     board.innerHTML = `<div class="flex gap-2">${[[1, 'Daily'], [7, 'Weekly'], [30, 'Monthly']].map(([d, l]) => `<button type="button" data-days="${d}" class="px-3 py-1.5 rounded-lg font-bold ${d === days ? 'bg-green-700 text-white' : 'bg-white border'}">${l}</button>`).join('')}<button type="button" data-csv class="ml-auto px-3 py-1.5 rounded-lg bg-slate-900 text-white font-bold">⬇ CSV</button></div>` +
       box('Visitors', [['Unique devices', new Set(ev.map((e) => e.vid)).size], ['Visits', of('visit').length], ['WhatsApp intents', of('whatsapp').length]]) +
       box('Sales', [['Orders', list.length], ['Order value (not yet paid-checked)', '₹' + revenue], ['Average order', '₹' + (sold.length ? Math.round(revenue / sold.length) : 0)]]) +
-      box('Order status', top(list, (o) => o.status)) +
+      box('Order status', rankBy(list, (o) => o.status)) +
       box('Checkout', [['Started', of('checkout_start').length], ['Completed', of('order').length]]) +
       box('Cart', [['Added', of('cart_add').length], ['Removed', of('cart_remove').length]]) +
-      box('Most viewed', top(of('view'), name)) + box('Most added to cart', top(of('cart_add'), name)) +
+      box('Most viewed', rankBy(of('view'), name)) + box('Most added to cart', rankBy(of('cart_add'), name)) +
       box('Login history', ev.filter((e) => e.type === 'login' || e.type === 'logout').slice(0, 30).map((e) => [`${who(e.uid)} • ${e.type} (${e.pid})`, when(e.t)])) +
       box(`Customers (${users.length})`, users.map((u) => [u.name || u.email, u.phone || u.email])) +
-      box('City', top(ev, (e) => e.city)) + box('State', top(ev, (e) => e.state)) + box('Device', top(ev, (e) => e.device)) + box('Browser', top(ev, (e) => e.browser));
+      box('City', rankBy(ev, (e) => e.city)) + box('State', rankBy(ev, (e) => e.state)) + box('Device', rankBy(ev, (e) => e.device)) + box('Browser', rankBy(ev, (e) => e.browser));
     board.dataset.days = days;
   } catch (e) { board.innerHTML = 'Analytics load nahi hua: ' + esc(e.code || e.message); }
 };

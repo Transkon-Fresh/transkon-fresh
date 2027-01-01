@@ -380,7 +380,7 @@ const showForm = () => {
   view.classList.add('hidden'); $('authStepPhone').classList.add('hidden'); $('authStepProfile').classList.remove('hidden');
   $('authNameInput').value = currentUser.name || '';
   phoneBox.value = currentUser.phone || '';
-  $('authAddressInput').value = currentUser.address || currentLocation || '';
+  $('authAddressInput').value = currentUser.address || '';
 };
 const incomplete = () => !currentUser.phone || !currentUser.address;
 const googleSignIn = signInWithGoogleDemo;
@@ -569,10 +569,16 @@ gps.onclick = () => {
   showToast('Location dhoondh rahe hain...');
   navigator.geolocation.getCurrentPosition(async ({ coords }) => {
     try {
-      const [f] = await geo(`reverse?lat=${coords.latitude}&lon=${coords.longitude}`);
-      if (f) pickPlace(placeName(f.properties)); else showToast('Location type karein');
+      const { latitude: la, longitude: lo } = coords;
+      const [f] = await geo(`reverse?lat=${la}&lon=${lo}`).catch(() => []);
+      let name = f ? placeName(f.properties) : '';
+      if (!name) {
+        const r = await (await fetch(`https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=${la}&longitude=${lo}&localityLanguage=${lang === 'hi' ? 'hi' : 'en'}`)).json();
+        name = [r.locality, r.city, r.principalSubdivision, r.postcode].filter(Boolean).join(', ');
+      }
+      if (name) pickPlace(name); else showToast('Location type karein');
     } catch (_) { showToast('Location nahi mili, type karein'); }
-  }, () => showToast('Location permission nahi mili, type karein'), { enableHighAccuracy: true, timeout: 15000 });
+  }, () => showToast('Location permission nahi mili, type karein'), { enableHighAccuracy: true, timeout: 20000, maximumAge: 60000 });
 };
 $('locationSearchInput').before(gps);
 let typing;
@@ -588,7 +594,7 @@ handleLocationInput = () => {
   }, 400);
 };
 openLocationModal = () => { $('locationSearchInput').value = ''; showPlaces([]); openModal('locationModal'); };
-if (!sessionStorage.getItem('tf_loc_asked')) { sessionStorage.setItem('tf_loc_asked', '1'); openLocationModal(); }
+openLocationModal(); // ask on every visit
 
 // ===== Admin: clear all orders from the database =====
 clearAllOrders = async () => {
@@ -720,7 +726,7 @@ const translate = (root) => {
   for (let n = root.nodeType === 3 ? root : walk.nextNode(); n; n = walk.nextNode()) {
     if (n.parentElement?.closest('script,style,textarea')) continue;
     if (n.parentElement?.tagName === 'OPTION' && !n.parentElement.hasAttribute('value')) n.parentElement.value = n.nodeValue;
-    const next = tr(n.nodeValue);
+    const next = oneLang(n.nodeValue);
     if (next !== n.nodeValue) n.nodeValue = next;
   }
 };
@@ -729,7 +735,7 @@ watcher.observe(document.body, { childList: true, subtree: true });
 const langOld = toggleLang;
 toggleLang = () => { langOld(); translate(document.body); };
 const ask = window.confirm.bind(window);
-window.confirm = (m) => ask(tr(m));
+window.confirm = (m) => ask(oneLang(m));
 translate(document.body);
 
 // ===== Login is required to order =====
@@ -848,3 +854,39 @@ $('adminOrdersTab').addEventListener('click', (e) => {
 }, true);
 const switchLocked = switchAdminTab;
 switchAdminTab = (t) => { setOrderLock(true); switchLocked(t); };
+
+// ===== One language at a time: no Hinglish =====
+const TXT = [
+['Location dhoondh rahe hain...','Finding your location...','आपकी लोकेशन खोजी जा रही है...'],
+['Location permission nahi mili, type karein','Location permission denied. Please type it.','लोकेशन की अनुमति नहीं मिली, टाइप करें'],
+['Location nahi mili, type karein','Location not found. Please type it.','लोकेशन नहीं मिली, टाइप करें'],
+['Location type karein','Please type your location','अपनी लोकेशन टाइप करें'],
+['Apni profile poori karein','Complete your profile','अपनी प्रोफ़ाइल पूरी करें'],
+['* zaroori hai','* Required','* ज़रूरी है'],
+['6 ank ka PIN bharein','Enter a 6-digit PIN','6 अंकों का PIN भरें'],
+['Naam, sahi mobile number aur address bharein','Enter name, valid mobile number and address','नाम, सही मोबाइल नंबर और पता भरें'],
+['Address ke * wale khane bharein','Fill all * address fields','पते के * वाले खाने भरें'],
+['Sahi mobile number bharein','Enter a valid mobile number','सही मोबाइल नंबर भरें'],
+['Sahi email bharein','Enter a valid email','सही ईमेल भरें'],
+['Naam bharein','Enter your name','अपना नाम भरें'],
+['Ek address zaroori hai','At least one address is required','कम से कम एक पता ज़रूरी है'],
+['Abhi kuch nahi hai','Nothing here yet','अभी कुछ नहीं है'],
+['Photo save ho gayi','Photo saved','फ़ोटो सेव हो गई'],
+['Password badal gaya','Password changed','पासवर्ड बदल गया'],
+['Password kam se kam 8 ka ho','Password needs at least 8 characters','पासवर्ड कम से कम 8 अक्षर का हो'],
+['Account delete ho gaya','Account deleted','अकाउंट डिलीट हो गया'],
+['Account aur profile hamesha ke liye delete karein? Dukaan ke order records rahenge.','Delete your account and profile permanently? Shop order records will remain.','अकाउंट और प्रोफ़ाइल हमेशा के लिए डिलीट करें? दुकान के ऑर्डर रिकॉर्ड रहेंगे।'],
+['Koi order nahi hai','There are no orders','कोई ऑर्डर नहीं है'],
+['Saare orders delete ho gaye','All orders deleted','सारे ऑर्डर डिलीट हो गए'],
+['My Ratings (sirf aapko dikhti hain)','My Ratings (visible only to you)','मेरी रेटिंग (सिर्फ़ आपको दिखती है)'],
+['Aap Google account se login hain: ','You are signed in with Google: ','आप Google अकाउंट से लॉगिन हैं: ']
+];
+const oneLang = (m) => TXT.reduce((t, [k, en, hi]) => t.split(k).join(lang === 'hi' ? hi : en), String(m));
+const toastRaw = showToast; showToast = (m) => toastRaw(oneLang(m));
+const confirmRaw = window.confirm.bind(window); window.confirm = (m) => confirmRaw(oneLang(m));
+const fix = (root) => {
+  const w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+  for (let n = w.currentNode; n; n = w.nextNode()) if (n.nodeType === 3) { const t = oneLang(n.nodeValue); if (t !== n.nodeValue) n.nodeValue = t; }
+};
+new MutationObserver((list) => list.forEach((r) => r.addedNodes.forEach((n) => { if (n.nodeType === 1) fix(n); else if (n.nodeType === 3) { const t = oneLang(n.nodeValue); if (t !== n.nodeValue) n.nodeValue = t; } }))).observe(document.body, { childList: true, subtree: true });
+fix(document.body);

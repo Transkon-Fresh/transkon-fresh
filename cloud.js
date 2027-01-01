@@ -848,3 +848,33 @@ $('adminOrdersTab').addEventListener('click', (e) => {
 }, true);
 const switchLocked = switchAdminTab;
 switchAdminTab = (t) => { setOrderLock(true); switchLocked(t); };
+
+// ===== Invoice: colourful header with logo, no app panels in the PDF =====
+(() => {
+  document.head.insertAdjacentHTML('beforeend', `<style>
+    #invoiceModal, #invoiceModal * { -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
+    #invoiceSheetContent thead tr { background: #15803d; } #invoiceSheetContent thead th { color: #fff; }
+    #invoiceSheetContent tbody tr:nth-child(even) { background: #f0fdf4; }
+    @media print { #mobileBottomDock, #stickyCart, #toast { clip-path: inset(100%) !important; height: 0 !important; padding: 0 !important; border: 0 !important; box-shadow: none !important; } }
+  </style>`);
+  const drawInvoice = openOrderInvoicePdf;
+  openOrderInvoicePdf = (id) => {
+    drawInvoice(id);
+    try {
+      const head = $('invoiceSheetContent').firstElementChild.firstElementChild;
+      const info = [...head.lastElementChild.children].map((x) => x.textContent.trim());
+      head.className = '';
+      head.innerHTML = `<div style="height:8px;background:linear-gradient(90deg,#15803d,#84cc16,#facc15,#f97316,#dc2626)"></div>
+        <div style="display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;padding:16px 20px;background:linear-gradient(135deg,#f0fdf4,#fefce8)">
+          <div style="display:flex;gap:12px;align-items:center">
+            <img src="icon-512.png" alt="Transkon Fresh logo" style="width:76px;height:76px;border-radius:16px">
+            <div><div style="font-size:26px;font-weight:900;font-style:italic;line-height:1.1"><span style="color:#14532d">Trans</span><span style="color:#65a30d">Kon</span> <span style="color:#ea580c">Fresh</span></div>
+              <div style="font-size:11px;font-weight:700;color:#fff;background:#15803d;border-radius:99px;padding:2px 10px;display:inline-block">FRESH VEGETABLES &amp; MORE</div>
+              <div style="font-size:11px;font-style:italic;color:#166534">Fresh Choices for a Healthy Lifestyle!</div></div>
+          </div>
+          <div style="text-align:right"><div style="font-size:12px;font-weight:800;color:#dc2626;letter-spacing:2px">INVOICE</div>
+            <div style="font-size:17px;font-weight:900;color:#14532d">${esc(info[1])}</div><div style="font-size:11px;color:#475569">${esc(info[2])}</div></div>
+        </div>`;
+    } catch (e) { console.error(e); } // the plain invoice stays if this fails
+  };
+})();

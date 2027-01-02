@@ -1,9 +1,12 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Transkon Delivery</title>
-<style>body{font-family:sans-serif;margin:0;padding:14px;background:#f0fdf4}input,button{box-sizing:border-box;width:100%;padding:12px;margin:5px 0;border-radius:10px;border:1px solid #cbd5e1;font-size:16px}button{background:#15803d;color:#fff;font-weight:700;border:0}.c{background:#fff;border-radius:12px;padding:12px;margin:10px 0}a{display:inline-block;margin:6px 12px 6px 0;color:#15803d;font-weight:700}</style></head>
-<body><h2>🛵 Transkon Delivery</h2>
-<div id="login"><input id="phone" type="tel" placeholder="Mobile number"><input id="pass" type="password" placeholder="Password"><button id="go">Login</button></div>
-<div id="app" hidden><button id="out">Logout</button><div id="list"></div></div><p id="msg"></p>
+<style>*{box-sizing:border-box}body{font-family:system-ui,sans-serif;margin:0;background:#f0fdf4;color:#14231a}header{background:linear-gradient(135deg,#14532d,#16a34a);color:#fff;text-align:center;padding:16px;border-radius:0 0 24px 24px}header img{width:84px;height:84px;border-radius:20px;border:3px solid #fff}h1{margin:6px 0 0;font-style:italic}h1 b{color:#bef264}h1 i{color:#fdba74}main{padding:14px;max-width:520px;margin:auto}input,button{width:100%;padding:12px;margin:5px 0;border-radius:12px;border:1px solid #cbd5e1;font-size:16px}button{background:#15803d;color:#fff;font-weight:700;border:0}.c{background:#fff;border-radius:16px;padding:14px;margin:10px 0;box-shadow:0 2px 8px #0001;border-left:5px solid #f97316}.done{border-left-color:#16a34a}.s{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.s div{background:#fff;border-radius:12px;padding:10px;text-align:center}a{display:inline-block;margin:6px 14px 6px 0;color:#15803d;font-weight:700}canvas{width:100%;height:160px;background:#fff;border:2px dashed #15803d;border-radius:12px;touch-action:none}[hidden]{display:none!important}.grey{background:#64748b}</style></head>
+<body><header><img src="icon-512.png" alt="Transkon Fresh logo"><h1>Trans<b>Kon</b> <i>Fresh</i></h1><div>Delivery Partner</div><small>Fresh Choices for a Healthy Lifestyle!</small></header>
+<main>
+<div id="login"><div class="c">🔒 Authorised delivery partners only</div><input id="phone" type="tel" placeholder="Mobile number"><input id="pass" type="password" placeholder="Password"><button id="go">Login</button></div>
+<div id="app" hidden><div id="who" class="c done"></div><div id="stats" class="s"></div><div id="list"></div><button id="out" class="grey">Logout</button></div>
+<div id="pod" class="c" hidden><b id="podTitle"></b><input id="receiver" placeholder="Received by (name)"><div>Customer signature</div><canvas id="pad" width="600" height="300"></canvas><button id="wipe" class="grey">Clear signature</button><input id="code" inputmode="numeric" maxlength="6" placeholder="6-digit delivery code"><button id="confirm">Confirm delivery</button><button id="cancel" class="grey">Cancel</button></div>
+<p id="msg"></p></main>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
@@ -12,26 +15,44 @@ const app = firebase.initializeApp({ apiKey: 'AIzaSyAXYoEVqWH5KYkIQX5le1kiKojL0i
 const auth = app.auth(), db = app.firestore(), $ = (i) => document.getElementById(i);
 const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => '&#' + c.charCodeAt(0) + ';');
 const say = (m) => { $('msg').textContent = m; };
-let stop = null, list = [];
+let stop = null, stopMe = null, list = [], current = '', signed = false;
 $('go').onclick = () => auth.signInWithEmailAndPassword($('phone').value.trim() + '@delivery.transkonfresh.app', $('pass').value).catch(() => say('Wrong mobile number or password'));
 $('out').onclick = () => auth.signOut();
+const show = (pod) => { $('pod').hidden = !pod; $('app').hidden = pod || !auth.currentUser; };
+const draw = () => {
+  const today = new Date().toDateString(), done = list.filter((o) => o.status === 'Delivered' && new Date(o.deliveredAt).toDateString() === today);
+  $('stats').innerHTML = [['Pending', list.filter((o) => o.status !== 'Delivered').length], ['Delivered today', done.length], ['Cash to submit', '₹' + done.reduce((s, o) => s + Number(o.total), 0)]].map(([k, v]) => `<div><b>${esc(v)}</b><br><small>${k}</small></div>`).join('');
+  $('list').innerHTML = list.map((o) => `<div class="c ${o.status === 'Delivered' ? 'done' : ''}"><b>#${esc(o.id)} • ₹${esc(o.total)} • ${esc(o.status)}</b><div>${esc(o.customer?.name)}<br>${esc(o.customer?.address)}</div>
+    <div>${[].concat(o.items).filter((i) => i && i.available !== false).map((i) => `${esc(i.name)} × ${esc(i.qty)}`).join(', ')}</div>
+    ${o.status === 'Delivered' ? '' : `<a href="tel:${esc(o.customer?.phone)}">📞 Call</a><a target="_blank" href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(o.customer?.address || '')}">🗺 Navigate</a>${o.status === 'Out for delivery' ? `<button data-d="${esc(o._id)}">✍ Deliver now</button>` : `<button data-o="${esc(o._id)}">🛵 Start delivery</button>`}`}</div>`).join('') || '<div class="c">No orders assigned.</div>';
+};
 auth.onAuthStateChanged((u) => {
-  if (stop) { stop(); stop = null; }
-  $('login').hidden = !!u; $('app').hidden = !u; $('list').innerHTML = ''; say('');
+  if (stop) { stop(); stopMe(); stop = null; }
+  $('login').hidden = !!u; list = []; show(false);
   if (!u) return;
-  stop = db.collection('orders').where('boy', '==', u.uid).onSnapshot((q) => {
-    list = q.docs.map((d) => ({ ...d.data(), _id: d.id })).sort((a, b) => b.createdAt - a.createdAt);
-    $('list').innerHTML = list.map((o) => `<div class="c"><b>#${esc(o.id)} • ₹${esc(o.total)} • ${esc(o.status)}</b><div>${esc(o.customer?.name)}<br>${esc(o.customer?.address)}</div>
-      <div>${[].concat(o.items).filter((i) => i.available !== false).map((i) => `${esc(i.name)} × ${esc(i.qty)}`).join(', ')}</div>
-      <a href="tel:${esc(o.customer?.phone)}">📞 Call</a><a target="_blank" href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(o.customer?.address || '')}">🗺 Map</a>
-      ${o.status === 'Delivered' ? '' : `<button data-a="Out for delivery" data-i="${esc(o._id)}">Out for delivery</button><input inputmode="numeric" maxlength="6" placeholder="Customer delivery code" id="c${esc(o._id)}"><button data-a="Delivered" data-i="${esc(o._id)}">Delivered</button>`}</div>`).join('') || '<p>No orders assigned.</p>';
-  }, () => say('Login not allowed. Ask the admin.'));
+  say('');
+  const refuse = () => { say('This login is not authorised or is blocked. Ask the admin.'); auth.signOut(); };
+  stopMe = db.doc('delivery/' + u.uid).onSnapshot((d) => { if (!d.exists || !d.data().active) return refuse(); $('who').textContent = '✅ Verified partner: ' + d.data().name; }, refuse);
+  stop = db.collection('orders').where('boy', '==', u.uid).onSnapshot((q) => { list = q.docs.map((d) => ({ ...d.data(), _id: d.id })).sort((a, b) => b.createdAt - a.createdAt); draw(); }, () => say('Could not load orders'));
 });
+const pad = $('pad'), pen = pad.getContext('2d');
+const wipe = () => { pen.fillStyle = '#fff'; pen.fillRect(0, 0, 600, 300); signed = false; };
+const point = (e) => { const r = pad.getBoundingClientRect(); return [(e.clientX - r.left) * 600 / r.width, (e.clientY - r.top) * 300 / r.height]; };
+pad.onpointerdown = (e) => { pad.setPointerCapture(e.pointerId); pen.beginPath(); pen.moveTo(...point(e)); };
+pad.onpointermove = (e) => { if (!e.buttons) return; pen.lineWidth = 4; pen.lineCap = 'round'; pen.strokeStyle = '#111'; pen.lineTo(...point(e)); pen.stroke(); signed = true; };
+$('wipe').onclick = wipe;
+$('cancel').onclick = () => show(false);
 $('list').onclick = (e) => {
-  const { a, i } = e.target.dataset;
-  if (!a) return;
-  const change = { status: a };
-  if (a === 'Delivered') { change.otpTry = $('c' + i).value.trim(); change.deliveredAt = Date.now(); }
-  db.collection('orders').doc(i).update(change).then(() => say('Updated')).catch(() => say(a === 'Delivered' ? 'Wrong delivery code' : 'Not allowed'));
+  const { o, d } = e.target.dataset;
+  if (o) db.collection('orders').doc(o).update({ status: 'Out for delivery' }).catch(() => say('Not allowed'));
+  if (!d) return;
+  current = d; wipe(); $('receiver').value = $('code').value = ''; say('');
+  $('podTitle').textContent = 'Proof of delivery #' + list.find((x) => x._id === d).id; show(true);
+};
+$('confirm').onclick = () => {
+  const receivedBy = $('receiver').value.trim(), otpTry = $('code').value.trim();
+  if (!receivedBy || !signed || otpTry.length !== 6) return say('Enter name, signature and 6-digit code');
+  say('Saving...');
+  db.collection('orders').doc(current).update({ status: 'Delivered', otpTry, receivedBy, sign: pad.toDataURL('image/jpeg', 0.5), deliveredAt: Date.now() }).then(() => { show(false); say('Delivered ✔'); }).catch(() => say('Wrong delivery code, or not allowed'));
 };
 </script></body></html>

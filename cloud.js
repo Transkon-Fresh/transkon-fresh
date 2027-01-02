@@ -1014,3 +1014,49 @@ switchAdminTab = (t) => { setOrderLock(true); switchLocked(t); };
   });
 })();
 
+
+// ===== Tab colour, delivery overview, delivery proof, analytics charts =====
+(() => {
+  const bar = $('tabSettingsBtn').parentElement;
+  bar.addEventListener('click', (e) => {
+    const b = e.target.closest('button');
+    if (!b || !/Products|All Orders|Settings|Delivery|Analytics|सेटिंग/.test(b.textContent)) return;
+    bar.querySelectorAll('button').forEach((x) => { if (/Logout|लॉग/.test(x.textContent)) return; x.classList.toggle('bg-green-700', x === b); x.classList.toggle('text-white', x === b); x.classList.toggle('bg-slate-100', x !== b); });
+  });
+  const day = (t) => new Date(Number(t) || 0).toDateString();
+  const money = (l) => l.reduce((s, o) => s + Number(o.total || 0), 0);
+  const tile = (label, value, color) => `<div style="background:${color};color:#fff;border-radius:12px;padding:10px"><div style="font-size:20px;font-weight:900">${esc(value)}</div><div>${label}</div></div>`;
+  const grid = (html) => `<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">${html}</div>`;
+  const bars = (title, rows) => { const max = Math.max(1, ...rows.map((r) => r[1])); return `<div class="bg-white border rounded-xl p-3"><b>${title}</b>${rows.map(([k, v]) => `<div class="flex items-center gap-2 mt-1"><span style="width:84px">${esc(k)}</span><span style="height:12px;border-radius:6px;background:#16a34a;width:${(v / max) * 55}%"></span><b>${esc(v)}</b></div>`).join('')}</div>`; };
+  const overview = () => {
+    const name = $('dbName');
+    if (!name || $('dStats')) return;
+    const today = day(Date.now()), done = adminOrders.filter((o) => o.status === 'Delivered' && day(o.deliveredAt) === today);
+    const timed = done.filter((o) => o.deliveredAt > o.createdAt);
+    name.parentElement.insertAdjacentHTML('beforebegin', `<div id="dStats" class="space-y-2">${grid(
+      tile('Not assigned', adminOrders.filter((o) => !o.boy && !['Delivered', 'Unavailable'].includes(o.status)).length, '#dc2626') +
+      tile('Out for delivery', adminOrders.filter((o) => o.status === 'Out for delivery').length, '#ea580c') +
+      tile('Delivered today', done.length, '#15803d') +
+      tile('Collect from boys today', '₹' + money(done), '#1d4ed8') +
+      tile('Avg order-to-door (min)', timed.length ? Math.round(timed.reduce((s, o) => s + (o.deliveredAt - o.createdAt), 0) / timed.length / 60000) : '-', '#7c3aed'))}</div>`);
+  };
+  new MutationObserver(overview).observe($('adminPanelView'), { childList: true, subtree: true });
+  new MutationObserver(() => {
+    if (!board.querySelector('[data-csv]') || board.querySelector('[data-charts]')) return;
+    const good = adminOrders.filter((o) => o.status !== 'Unavailable');
+    const days = [...Array(7)].map((_, i) => new Date(Date.now() - (6 - i) * 864e5));
+    const on = (d) => good.filter((o) => day(o.createdAt) === d.toDateString());
+    board.firstElementChild.insertAdjacentHTML('afterend', `<div data-charts class="space-y-2">${grid(
+      tile("Today's sales", '₹' + money(on(days[6])), '#15803d') + tile("Yesterday's sales", '₹' + money(on(days[5])), '#475569'))}
+      ${bars('Sales, last 7 days (₹)', days.map((d) => [d.toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric' }), money(on(d))]))}
+      ${bars('Order pipeline', ['Pending', 'Approved', 'Out for delivery', 'Delivered', 'Unavailable'].map((s) => [s, adminOrders.filter((o) => o.status === s).length]))}</div>`);
+  }).observe(board, { childList: true });
+  const drawOrders3 = renderAdminOrders;
+  renderAdminOrders = () => {
+    drawOrders3();
+    $('adminOrdersList').querySelectorAll('[data-act="delorder"]').forEach((del) => {
+      const o = adminOrders.find((x) => x._id === del.dataset.id);
+      if (String(o?.sign).startsWith('data:image/')) del.parentElement.insertAdjacentHTML('beforebegin', `<details><summary class="font-bold text-green-700">✍ Delivery proof</summary>Received by: ${esc(o.receivedBy)}<br>${esc(new Date(Number(o.deliveredAt)).toLocaleString())}<img src="${esc(o.sign)}" alt="signature" class="border rounded-lg w-full"></details>`);
+    });
+  };
+})();

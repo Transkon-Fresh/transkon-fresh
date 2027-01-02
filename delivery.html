@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Transkon Delivery</title>
+<style>body{font-family:sans-serif;margin:0;padding:14px;background:#f0fdf4}input,button{box-sizing:border-box;width:100%;padding:12px;margin:5px 0;border-radius:10px;border:1px solid #cbd5e1;font-size:16px}button{background:#15803d;color:#fff;font-weight:700;border:0}.c{background:#fff;border-radius:12px;padding:12px;margin:10px 0}a{display:inline-block;margin:6px 12px 6px 0;color:#15803d;font-weight:700}</style></head>
+<body><h2>🛵 Transkon Delivery</h2>
+<div id="login"><input id="phone" type="tel" placeholder="Mobile number"><input id="pass" type="password" placeholder="Password"><button id="go">Login</button></div>
+<div id="app" hidden><button id="out">Logout</button><div id="list"></div></div><p id="msg"></p>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script>
+const app = firebase.initializeApp({ apiKey: 'AIzaSyAXYoEVqWH5KYkIQX5le1kiKojL0iz0SZQ', authDomain: 'transkon-fresh-6be33.firebaseapp.com', projectId: 'transkon-fresh-6be33' }, 'delivery');
+const auth = app.auth(), db = app.firestore(), $ = (i) => document.getElementById(i);
+const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => '&#' + c.charCodeAt(0) + ';');
+const say = (m) => { $('msg').textContent = m; };
+let stop = null, list = [];
+$('go').onclick = () => auth.signInWithEmailAndPassword($('phone').value.trim() + '@delivery.transkonfresh.app', $('pass').value).catch(() => say('Wrong mobile number or password'));
+$('out').onclick = () => auth.signOut();
+auth.onAuthStateChanged((u) => {
+  if (stop) { stop(); stop = null; }
+  $('login').hidden = !!u; $('app').hidden = !u; $('list').innerHTML = ''; say('');
+  if (!u) return;
+  stop = db.collection('orders').where('boy', '==', u.uid).onSnapshot((q) => {
+    list = q.docs.map((d) => ({ ...d.data(), _id: d.id })).sort((a, b) => b.createdAt - a.createdAt);
+    $('list').innerHTML = list.map((o) => `<div class="c"><b>#${esc(o.id)} • ₹${esc(o.total)} • ${esc(o.status)}</b><div>${esc(o.customer?.name)}<br>${esc(o.customer?.address)}</div>
+      <div>${[].concat(o.items).filter((i) => i.available !== false).map((i) => `${esc(i.name)} × ${esc(i.qty)}`).join(', ')}</div>
+      <a href="tel:${esc(o.customer?.phone)}">📞 Call</a><a target="_blank" href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(o.customer?.address || '')}">🗺 Map</a>
+      ${o.status === 'Delivered' ? '' : `<button data-a="Out for delivery" data-i="${esc(o._id)}">Out for delivery</button><input inputmode="numeric" maxlength="6" placeholder="Customer delivery code" id="c${esc(o._id)}"><button data-a="Delivered" data-i="${esc(o._id)}">Delivered</button>`}</div>`).join('') || '<p>No orders assigned.</p>';
+  }, () => say('Login not allowed. Ask the admin.'));
+});
+$('list').onclick = (e) => {
+  const { a, i } = e.target.dataset;
+  if (!a) return;
+  const change = { status: a };
+  if (a === 'Delivered') { change.otpTry = $('c' + i).value.trim(); change.deliveredAt = Date.now(); }
+  db.collection('orders').doc(i).update(change).then(() => say('Updated')).catch(() => say(a === 'Delivered' ? 'Wrong delivery code' : 'Not allowed'));
+};
+</script></body></html>

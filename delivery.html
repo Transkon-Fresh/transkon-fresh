@@ -5,7 +5,7 @@
 <main>
 <div id="login"><div class="c">🔒 Authorised delivery partners only</div><input id="phone" type="tel" placeholder="Mobile number"><input id="pass" type="password" placeholder="Password"><button id="go">Login</button></div>
 <div id="app" hidden><div id="who" class="c done"></div><div id="stats" class="s"></div><div id="list"></div><button id="out" class="grey">Logout</button></div>
-<div id="pod" class="c" hidden><b id="podTitle"></b><input id="receiver" placeholder="Received by (name)"><div>Customer signature</div><canvas id="pad" width="600" height="300"></canvas><button id="wipe" class="grey">Clear signature</button><input id="code" inputmode="numeric" maxlength="6" placeholder="6-digit delivery code"><button id="confirm">Confirm delivery</button><button id="cancel" class="grey">Cancel</button></div>
+<div id="pod" class="c" hidden><b id="podTitle"></b><div>Your signature (delivery partner)</div><canvas id="pad" width="600" height="300"></canvas><button id="wipe" class="grey">Clear signature</button><input id="code" inputmode="numeric" maxlength="6" placeholder="6-digit delivery code"><button id="confirm">Confirm delivery</button><button id="cancel" class="grey">Cancel</button></div>
 <p id="msg"></p></main>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
@@ -15,7 +15,7 @@ const app = firebase.initializeApp({ apiKey: 'AIzaSyAXYoEVqWH5KYkIQX5le1kiKojL0i
 const auth = app.auth(), db = app.firestore(), $ = (i) => document.getElementById(i);
 const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => '&#' + c.charCodeAt(0) + ';');
 const say = (m) => { $('msg').textContent = m; };
-let stop = null, stopMe = null, list = [], current = '', signed = false;
+let stop = null, stopMe = null, list = [], current = '', signed = false, registered = false;
 $('go').onclick = () => auth.signInWithEmailAndPassword($('phone').value.trim() + '@delivery.transkonfresh.app', $('pass').value).catch(() => say('Wrong mobile number or password'));
 $('out').onclick = () => auth.signOut();
 const show = (pod) => { $('pod').hidden = !pod; $('app').hidden = pod || !auth.currentUser; };
@@ -32,7 +32,7 @@ auth.onAuthStateChanged((u) => {
   if (!u) return;
   say('');
   const refuse = () => { say('This login is not authorised or is blocked. Ask the admin.'); auth.signOut(); };
-  stopMe = db.doc('delivery/' + u.uid).onSnapshot((d) => { if (!d.exists || !d.data().active) return refuse(); $('who').textContent = '✅ Verified partner: ' + d.data().name; }, refuse);
+  stopMe = db.doc('delivery/' + u.uid).onSnapshot((d) => { if (!d.exists || !d.data().active) return refuse(); registered = !!d.data().sign; $('who').textContent = '✅ Verified partner: ' + d.data().name; }, refuse);
   stop = db.collection('orders').where('boy', '==', u.uid).onSnapshot((q) => { list = q.docs.map((d) => ({ ...d.data(), _id: d.id })).sort((a, b) => b.createdAt - a.createdAt); draw(); }, () => say('Could not load orders'));
 });
 const pad = $('pad'), pen = pad.getContext('2d');
@@ -46,13 +46,14 @@ $('list').onclick = (e) => {
   const { o, d } = e.target.dataset;
   if (o) db.collection('orders').doc(o).update({ status: 'Out for delivery' }).catch(() => say('Not allowed'));
   if (!d) return;
-  current = d; wipe(); $('receiver').value = $('code').value = ''; say('');
+  current = d; wipe(); $('code').value = ''; say('');
   $('podTitle').textContent = 'Proof of delivery #' + list.find((x) => x._id === d).id; show(true);
 };
 $('confirm').onclick = () => {
-  const receivedBy = $('receiver').value.trim(), otpTry = $('code').value.trim();
-  if (!receivedBy || !signed || otpTry.length !== 6) return say('Enter name, signature and 6-digit code');
+  const otpTry = $('code').value.trim();
+  if (!registered) return say('Your signature is not registered. Ask the admin.');
+  if (!signed || otpTry.length !== 6) return say('Sign and enter the customer 6-digit code');
   say('Saving...');
-  db.collection('orders').doc(current).update({ status: 'Delivered', otpTry, receivedBy, sign: pad.toDataURL('image/jpeg', 0.5), deliveredAt: Date.now() }).then(() => { show(false); say('Delivered ✔'); }).catch(() => say('Wrong delivery code, or not allowed'));
+  db.collection('orders').doc(current).update({ status: 'Delivered', otpTry, sign: pad.toDataURL('image/jpeg', 0.5), deliveredAt: Date.now() }).then(() => { show(false); say('Delivered ✔'); }).catch(() => say('Wrong delivery code, or not allowed'));
 };
 </script></body></html>

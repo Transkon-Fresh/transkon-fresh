@@ -1060,3 +1060,73 @@ switchAdminTab = (t) => { setOrderLock(true); switchLocked(t); };
     });
   };
 })();
+
+// ===== Delivery partner signature, registered by the admin =====
+(() => {
+  let signs = {};
+  const load = async () => { try { (await db.collection('delivery').get()).docs.forEach((d) => { signs[d.id] = d.data().sign || ''; }); } catch (e) { fail(e); } };
+  const good = (s) => String(s).startsWith('data:image/');
+  const register = (id) => {
+    const box = document.createElement('div');
+    box.style.cssText = 'position:fixed;inset:0;z-index:2147483647;background:#fff;padding:16px';
+    box.innerHTML = '<b>Delivery partner signs here, in front of the admin</b><canvas width="600" height="300" style="width:100%;border:2px dashed #15803d;border-radius:12px;touch-action:none;margin:10px 0"></canvas><button type="button" data-s="save" class="w-full py-3 rounded-lg bg-green-700 text-white font-bold">Save signature</button><button type="button" data-s="x" class="w-full py-3">Cancel</button>';
+    document.body.appendChild(box);
+    const pad = box.querySelector('canvas'), pen = pad.getContext('2d');
+    let signed = false;
+    pen.fillStyle = '#fff'; pen.fillRect(0, 0, 600, 300);
+    const point = (e) => { const r = pad.getBoundingClientRect(); return [(e.clientX - r.left) * 600 / r.width, (e.clientY - r.top) * 300 / r.height]; };
+    pad.onpointerdown = (e) => { pad.setPointerCapture(e.pointerId); pen.beginPath(); pen.moveTo(...point(e)); };
+    pad.onpointermove = (e) => { if (!e.buttons) return; pen.lineWidth = 4; pen.lineCap = 'round'; pen.strokeStyle = '#111'; pen.lineTo(...point(e)); pen.stroke(); signed = true; };
+    box.onclick = async (e) => {
+      const act = e.target.dataset.s;
+      if (!act) return;
+      if (act === 'save') {
+        if (!signed) return showToast('Signature karein');
+        try { const sign = pad.toDataURL('image/jpeg', 0.5); await db.doc('delivery/' + id).update({ sign }); signs[id] = sign; showToast('Signature saved'); } catch (err) { return fail(err); }
+      }
+      box.remove(); decorate();
+    };
+  };
+  const decorate = () => {
+    $('adminPanelView').querySelectorAll('[data-block]').forEach((b) => {
+      const card = b.parentElement, id = b.dataset.block;
+      card.style.flexWrap = 'wrap';
+      card.querySelector('[data-reg]')?.remove();
+      card.insertAdjacentHTML('beforeend', `<div data-reg class="w-full">${good(signs[id]) ? `<img src="${esc(signs[id])}" alt="registered signature" style="height:60px;border:1px solid #ddd">` : '<b class="text-rose-600">Signature not registered</b>'} <button type="button" data-sign="${esc(id)}" class="font-bold text-green-700">✍ Register signature</button></div>`);
+    });
+  };
+  new MutationObserver(() => { if ($('adminPanelView').querySelector('[data-block]') && !$('adminPanelView').querySelector('[data-reg]')) load().then(decorate); }).observe($('adminPanelView'), { childList: true, subtree: true });
+  $('adminPanelView').addEventListener('click', (e) => { const b = e.target.closest('[data-sign]'); if (b) register(b.dataset.sign); }, true);
+  const draw = renderAdminOrders;
+  renderAdminOrders = () => {
+    draw();
+    $('adminOrdersList').querySelectorAll('details').forEach((d) => {
+      const id = d.parentElement.querySelector('[data-act="delorder"]')?.dataset.id;
+      const o = adminOrders.find((x) => x._id === id);
+      if (!o) return;
+      d.innerHTML = `<summary class="font-bold text-green-700">✍ Delivery proof (OTP + partner sign)</summary>${esc(new Date(Number(o.deliveredAt)).toLocaleString())}<div>Signed at delivery:</div><img src="${esc(o.sign)}" class="border rounded-lg w-full"><div>Registered with admin:</div>${good(signs[o.boy]) ? `<img src="${esc(signs[o.boy])}" class="border rounded-lg w-full">` : 'Not loaded or not registered'}`;
+    });
+  };
+  $('tabOrdersBtn').addEventListener('click', () => load().then(renderAdminOrders));
+})();
+
+// ===== Customer orders come from the database, so updates or cleared data do not lose them =====
+(() => {
+  let stop = null;
+  auth.onAuthStateChanged(async (u) => {
+    if (stop) { stop(); stop = null; }
+    if (!u || (await u.getIdTokenResult()).signInProvider !== 'google.com') return;
+    stop = db.collection('orders').where('uid', '==', u.uid).onSnapshot((q) => {
+      const old = new Map(orders.filter((o) => o.ref).map((o) => [o.ref, o]));
+      const mine = q.docs.map((d) => ({ ...d.data(), ref: d.id, code: old.get(d.id)?.code }));
+      orders = [...mine, ...orders.filter((o) => !o.uid && !mine.some((m) => m.id === o.id))].sort((a, b) => b.createdAt - a.createdAt);
+      saveState(true);
+      mine.filter((o) => !o.code && o.status !== 'Delivered').forEach(async (o) => {
+        try { o.code = (await db.doc('otps/' + o.ref).get()).data()?.code; saveState(true); } catch (_) {}
+      });
+      if ($('cartModalTitle').textContent === 'My Orders') openCartModal('orders');
+    }, (e) => console.error(e));
+  });
+  const out = logoutUser;
+  logoutUser = () => { out(); orders = orders.filter((o) => !o.uid); saveState(true); };
+})();

@@ -908,3 +908,125 @@ switchAdminTab = (t) => { setOrderLock(true); switchLocked(t); };
     }
   };
 })();
+
+// ===== Delivery boys, delivery code, more analytics =====
+(() => {
+  let boys = [];
+  const tab = document.createElement('button');
+  tab.type = 'button'; tab.textContent = '🛵 Delivery';
+  tab.className = 'px-3.5 py-1.5 rounded-lg text-xs font-bold bg-slate-100';
+  $('tabSettingsBtn').after(tab);
+  const panel = document.createElement('div');
+  panel.className = 'hidden flex-1 overflow-y-auto p-4 space-y-2 text-xs';
+  $('adminPanelView').appendChild(panel);
+  const input = (id, hint, type = 'text') => `<input id="${id}" type="${type}" placeholder="${hint}" class="w-full border rounded-lg px-3 py-2 text-sm">`;
+  const draw = () => {
+    panel.innerHTML = `<div class="bg-white border rounded-xl p-3 space-y-2"><b>New delivery boy</b>${input('dbName', 'Name')}${input('dbPhone', '10-digit mobile (login ID)', 'tel')}${input('dbPass', 'Password (min 8)')}<button type="button" data-new class="w-full py-2 rounded-lg bg-green-700 text-white font-bold">Create login</button>
+      <div>Delivery page: <a class="text-green-700 underline" href="delivery.html" target="_blank">delivery.html</a></div></div>` +
+      boys.map((b) => `<div class="bg-white border rounded-xl p-3 flex justify-between gap-2"><span><b>${esc(b.name)}</b> ${esc(b.phone)}<br>Delivered: ${adminOrders.filter((o) => o.boy === b.id && o.status === 'Delivered').length}</span><button type="button" data-block="${esc(b.id)}" class="font-bold border rounded-lg px-2">${b.active ? 'Block' : 'Unblock'}</button></div>`).join('');
+  };
+  const load = async () => {
+    try { boys = (await db.collection('delivery').get()).docs.map((d) => ({ id: d.id, ...d.data() })); } catch (e) { fail(e); }
+    draw(); renderAdminOrders();
+  };
+  const hidePrev = switchAdminTab;
+  switchAdminTab = (t) => { panel.classList.add('hidden'); hidePrev(t); };
+  tab.onclick = () => { switchAdminTab('products'); $('adminProductsTab').classList.add('hidden'); panel.classList.remove('hidden'); load(); };
+  $('tabSettingsBtn').parentElement.addEventListener('click', (e) => { if (e.target.textContent.includes('Analytics')) panel.classList.add('hidden'); });
+  panel.onclick = async (e) => {
+    const block = e.target.closest('[data-block]');
+    if (block) { const b = boys.find((x) => x.id === block.dataset.block); await db.doc('delivery/' + b.id).update({ active: !b.active }).catch(fail); return load(); }
+    if (!e.target.closest('[data-new]')) return;
+    const name = $('dbName').value.trim(), phone = $('dbPhone').value.trim(), pass = $('dbPass').value;
+    if (!name || !/^[6-9]\d{9}$/.test(phone) || pass.length < 8) return showToast('Name, mobile aur 8+ password bharein');
+    const maker = firebase.apps.find((a) => a.name === 'maker') || firebase.initializeApp(FB, 'maker');
+    try {
+      await maker.auth().setPersistence(firebase.auth.Auth.Persistence.NONE);
+      const { user } = await maker.auth().createUserWithEmailAndPassword(phone + '@delivery.transkonfresh.app', pass);
+      await db.doc('delivery/' + user.uid).set({ name, phone, active: true });
+      await maker.auth().signOut();
+      showToast('Delivery login ban gaya'); load();
+    } catch (err) { showToast('Error: ' + (err.code || err.message)); }
+  };
+  const drawList = renderAdminOrders;
+  renderAdminOrders = () => {
+    drawList();
+    $('adminOrdersList').querySelectorAll('[data-act="delorder"]').forEach((del) => {
+      const o = adminOrders.find((x) => x._id === del.dataset.id);
+      if (o) del.parentElement.insertAdjacentHTML('beforebegin', `<select data-assign="${esc(o._id)}" class="w-full border rounded-lg p-1"><option value="">Assign delivery boy</option>${boys.filter((b) => b.active || b.id === o.boy).map((b) => `<option value="${esc(b.id)}" ${o.boy === b.id ? 'selected' : ''}>${esc(b.name)}</option>`).join('')}</select>`);
+    });
+  };
+  $('adminOrdersList').addEventListener('change', (e) => {
+    const id = e.target.dataset.assign;
+    if (!id) return;
+    if (ordersLocked) { showToast('Unlock orders first'); return renderAdminOrders(); }
+    db.collection('orders').doc(id).update({ boy: e.target.value }).catch(fail);
+  });
+  $('tabOrdersBtn').addEventListener('click', () => { if (!boys.length) load(); });
+
+  // Customer: 6-digit delivery code
+  const place = handlePlaceOrderClick;
+  handlePlaceOrderClick = () => {
+    const before = orders.length;
+    place();
+    const o = orders[0];
+    if (orders.length <= before || !o?.ref) return;
+    o.code = String(Math.floor(100000 + Math.random() * 900000));
+    saveState(true);
+    db.doc('otps/' + o.ref).set({ uid: auth.currentUser.uid, code: o.code }).catch(fail);
+  };
+  new MutationObserver(() => {
+    $('cartItemsContainer').querySelectorAll('[onclick^="openOrderInvoicePdf"]').forEach((b) => {
+      const o = orders.find((x) => b.getAttribute('onclick').includes(`'${x.id}'`));
+      if (o?.code && o.status !== 'Delivered' && !b.parentElement.querySelector('[data-code]')) b.insertAdjacentHTML('beforebegin', `<div data-code class="font-bold text-orange-700">Delivery code: ${esc(o.code)} (sirf saman milne par batayein)</div>`);
+    });
+  }).observe($('cartItemsContainer'), { childList: true });
+
+  // Analytics: extra boxes and clear button
+  new MutationObserver(() => {
+    if (!board.querySelector('[data-csv]') || board.querySelector('[data-extra]')) return;
+    const since = new Date().setHours(0, 0, 0, 0) - (Number(board.dataset.days || 1) - 1) * 864e5;
+    const list = adminOrders.filter((o) => o.createdAt >= since && o.status !== 'Unavailable');
+    const sum = (rows) => Object.entries(rows.reduce((m, [k, v]) => { m[k] = (m[k] || 0) + v; return m; }, {})).sort((a, b) => b[1] - a[1]).slice(0, 10);
+    const count = (t) => report.filter((r) => r[1] === t).length;
+    board.insertAdjacentHTML('beforeend', `<div data-extra class="space-y-3">` +
+      box('Conversion', [['Visit → order %', count('visit') ? Math.round((100 * count('order')) / count('visit')) : 0], ['Checkout abandoned', Math.max(0, count('checkout_start') - count('order'))]]) +
+      box('Top sold (quantity)', sum(list.flatMap((o) => [].concat(o.items).filter((i) => i && i.available !== false).map((i) => [i.name, Number(i.qty)])))) +
+      box('Top customers (₹)', sum(list.map((o) => [o.customer?.name || 'Guest', Number(o.total)]))) +
+      box('Busiest hours', sum(list.map((o) => [new Date(o.createdAt).getHours() + ':00', 1]))) +
+      box('Delivery boys (delivered)', sum(list.filter((o) => o.status === 'Delivered').map((o) => [boys.find((b) => b.id === o.boy)?.name || 'Not assigned', 1]))) +
+      `<button type="button" data-clear class="w-full py-2 rounded-lg bg-rose-600 text-white font-bold">Clear all analytics data</button></div>`);
+  }).observe(board, { childList: true });
+  board.addEventListener('click', async (e) => {
+    if (!e.target.closest('[data-clear]') || prompt('Analytics data hamesha ke liye delete hoga. CLEAR likhein') !== 'CLEAR') return;
+    try {
+      for (;;) {
+        const docs = (await db.collection('events').limit(400).get()).docs;
+        if (!docs.length) break;
+        const batch = db.batch();
+        docs.forEach((d) => batch.delete(d.ref));
+        await batch.commit();
+      }
+      showToast('Analytics data clear ho gaya'); tabBtn.click();
+    } catch (err) { fail(err); }
+  });
+})();
+
+// ===== Temporary check: show why a profile read was refused =====
+(() => {
+  const toast = showToast;
+  showToast = (m) => {
+    toast(m);
+    const u = auth.currentUser;
+    if (!u || !/permission-denied/.test(m) || !/profile|प्रोफ़ाइल/.test(m)) return;
+    (async () => {
+      let out = 'uid: ' + u.uid + '\nproviders: ' + u.providerData.map((p) => p.providerId).join(',') + '\nproject: ' + firebase.app().options.projectId;
+      try {
+        const res = await fetch(`https://firestore.googleapis.com/v1/projects/${FB.projectId}/databases/(default)/documents/users/${u.uid}`, { headers: { Authorization: 'Bearer ' + (await u.getIdToken(true)) } });
+        const body = await res.json();
+        out += '\nserver: ' + res.status + ' ' + (body.error?.message || 'profile found');
+      } catch (e) { out += '\nserver check failed: ' + e.message; }
+      alert('Screenshot this:\n' + out);
+    })();
+  };
+})();

@@ -50,7 +50,7 @@ adminLogin = () => auth.signInWithEmailAndPassword($('adminUserInput').value.tri
 adminLogout = () => auth.signOut();
 
 auth.onAuthStateChanged(async (user) => {
-  adminLoggedIn = !!user && (await db.doc('admins/' + user.uid).get().then((d) => d.exists).catch(() => false));
+  adminLoggedIn = !!user && (await user.getIdTokenResult()).signInProvider === 'password' && (await db.doc('admins/' + user.uid).get().then((d) => d.exists).catch(() => false));
   if (stopOrders) { stopOrders(); stopOrders = null; }
   adminOrders = [];
   if (adminLoggedIn) {
@@ -319,7 +319,9 @@ const seen = () => localStorage.setItem('tf_admin_seen', Date.now());
 const stale = () => Date.now() - Number(localStorage.getItem('tf_admin_seen') || 0) > IDLE;
 const login = adminLogin;
 adminLogin = () => { seen(); return auth.setPersistence(firebase.auth.Auth.Persistence.SESSION).then(login); };
-auth.onAuthStateChanged((u) => { if (u?.providerData?.some((p) => p.providerId === 'password') && stale()) auth.signOut(); });
+// only a password (admin) sign-in can be idle-logged-out; a Google sign-in on the same email is a customer
+const withPassword = async (u) => !!u && (await u.getIdTokenResult()).signInProvider === 'password';
+auth.onAuthStateChanged(async (u) => { if ((await withPassword(u)) && stale()) auth.signOut(); });
 const checkIdle = () => { if (adminLoggedIn && stale()) { auth.signOut(); showToast('Admin auto logout'); } };
 setInterval(checkIdle, 15000);
 ['click', 'keydown', 'touchstart'].forEach((ev) => document.addEventListener(ev, () => { checkIdle(); if (adminLoggedIn && !stale()) seen(); }, true));
@@ -1012,21 +1014,3 @@ switchAdminTab = (t) => { setOrderLock(true); switchLocked(t); };
   });
 })();
 
-// ===== Temporary check: show why a profile read was refused =====
-(() => {
-  const toast = showToast;
-  showToast = (m) => {
-    toast(m);
-    const u = auth.currentUser;
-    if (!u || !/permission-denied/.test(m) || !/profile|प्रोफ़ाइल/.test(m)) return;
-    (async () => {
-      let out = 'uid: ' + u.uid + '\nproviders: ' + u.providerData.map((p) => p.providerId).join(',') + '\nproject: ' + firebase.app().options.projectId;
-      try {
-        const res = await fetch(`https://firestore.googleapis.com/v1/projects/${FB.projectId}/databases/(default)/documents/users/${u.uid}`, { headers: { Authorization: 'Bearer ' + (await u.getIdToken(true)) } });
-        const body = await res.json();
-        out += '\nserver: ' + res.status + ' ' + (body.error?.message || 'profile found');
-      } catch (e) { out += '\nserver check failed: ' + e.message; }
-      alert('Screenshot this:\n' + out);
-    })();
-  };
-})();
